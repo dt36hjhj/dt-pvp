@@ -1,11 +1,15 @@
-local Rayfield = loadstring(game:HttpGet('https://sirius.menu/rayfield'))()
-
 local P=game:GetService("Players")
 local RS=game:GetService("RunService")
 local UIS=game:GetService("UserInputService")
+local Tween=game:GetService("TweenService")
 local lp=P.LocalPlayer
 local cam=workspace.CurrentCamera
 local mouse=lp:GetMouse()
+
+if getgenv and getgenv().dtpvp_loaded then pcall(function() getgenv().dtpvp_stop() end) end
+if getgenv then getgenv().dtpvp_loaded=true end
+local running=true
+if getgenv then getgenv().dtpvp_stop=function() running=false end end
 
 local cfg={
     aimbot=true, range=1000, part="Head",
@@ -14,22 +18,53 @@ local cfg={
     fovEnabled=true, fovRadius=150,
     tracer=true
 }
+local keys={aimbot=nil, esp=nil}
 
 local function hum(c) return c and c:FindFirstChildOfClass("Humanoid") end
 local function hrp(c) return c and c:FindFirstChild("HumanoidRootPart") end
 
--- ===== FIX LAG NHẸ (KHÔNG QUÉT MAP) =====
-local function applyLowGFX()
-    local lighting = game:GetService("Lighting")
-    lighting.GlobalShadows = false
-    lighting.FogEnd = 100000
-    for _,v in pairs(lighting:GetChildren()) do
-        if v:IsA("PostEffect") or v:IsA("Atmosphere") then v.Enabled = false end
-    end
-    -- Tắt bóng của tất cả vật thể (nhẹ hơn đổi Material)
-    for _,v in pairs(workspace:GetDescendants()) do
-        if v:IsA("BasePart") then
-            pcall(function() v.CastShadow = false end)
+-- FIX LAG (SIÊU AN TOÀN)
+local isLowGfx = false
+local lighting = game:GetService("Lighting")
+local gfxCache = {}
+
+local function applyLowGFX(state)
+    isLowGfx = state
+    if state then
+        if not gfxCache.saved then
+            gfxCache.saved = true
+            gfxCache.shadows = lighting.GlobalShadows
+            gfxCache.brightness = lighting.Brightness
+            gfxCache.fogEnd = lighting.FogEnd
+            gfxCache.envDiff = lighting.EnvironmentDiffuseScale
+            gfxCache.envSpec = lighting.EnvironmentSpecularScale
+            gfxCache.postfx = {}
+            
+            lighting.GlobalShadows = false
+            lighting.Brightness = 0
+            lighting.FogEnd = 100000
+            lighting.EnvironmentDiffuseScale = 0
+            lighting.EnvironmentSpecularScale = 0
+            
+            for _,v in pairs(lighting:GetChildren()) do
+                if v:IsA("PostEffect") or v:IsA("Atmosphere") then
+                    gfxCache.postfx[v] = v.Enabled
+                    v.Enabled = false
+                end
+            end
+        end
+    else
+        if gfxCache.saved then
+            gfxCache.saved = false
+            lighting.GlobalShadows = gfxCache.shadows
+            lighting.Brightness = gfxCache.brightness
+            lighting.FogEnd = gfxCache.fogEnd
+            lighting.EnvironmentDiffuseScale = gfxCache.envDiff
+            lighting.EnvironmentSpecularScale = gfxCache.envSpec
+            for v, enabled in pairs(gfxCache.postfx) do
+                if v and v.Parent then v.Enabled = enabled end
+            end
+            gfxCache = {}
         end
     end
 end
@@ -151,14 +186,14 @@ pcall(function()
 end)
 
 task.spawn(function()
-    while task.wait(.03) do
+    while running and task.wait(.05) do -- Tăng lên 0.05 để nhẹ máy
         if cfg.aimbot then tgt=pick() else tgt=nil end
     end
 end)
 
 local skillKeys={Enum.KeyCode.Z,Enum.KeyCode.X,Enum.KeyCode.C,Enum.KeyCode.V,Enum.KeyCode.Q,Enum.KeyCode.E,Enum.KeyCode.R,Enum.KeyCode.T,Enum.KeyCode.Y,Enum.KeyCode.F,Enum.KeyCode.G}
 task.spawn(function()
-    while task.wait(.03) do
+    while running and task.wait(.03) do
         if cfg.aimbot and tgt and tgt.Character then
             local firing=false
             for _,key in ipairs(skillKeys)do
@@ -171,6 +206,7 @@ task.spawn(function()
 end)
 
 RS.RenderStepped:Connect(function()
+    if not running then return end
     local h=hum(lp.Character)
     if h then
         h.WalkSpeed=cfg.ws
@@ -210,6 +246,7 @@ P.PlayerAdded:Connect(function(p) addESP(p); p.CharacterAdded:Connect(function()
 P.PlayerRemoving:Connect(remESP)
 
 RS.RenderStepped:Connect(function()
+    if not running then return end
     if fovCircle then
         if cfg.aimbot and cfg.fovEnabled then
             fovCircle.Visible=true; fovCircle.Position=Vector2.new(cam.ViewportSize.X/2,cam.ViewportSize.Y/2); fovCircle.Radius=cfg.fovRadius
@@ -253,111 +290,246 @@ RS.RenderStepped:Connect(function()
     end
 end)
 
--- ===== UI (RAYFIELD) =====
-local Window = Rayfield:CreateWindow({
-    Name = "dt pvp",
-    LoadingTitle = "dt pvp loading...",
-    LoadingSubtitle = "by Sam",
-    ConfigurationSaving = { Enabled = false },
-    KeySystem = false
-})
+-- ===== UI (CUSTOM XỊN) =====
+local parent
+if gethui then
+    parent = gethui()
+else
+    pcall(function() parent = game:GetService("CoreGui") end)
+    if not parent then parent = lp:WaitForChild("PlayerGui") end
+end
 
-local Tab = Window:CreateTab("Chính", 4483362458)
-local TabMove = Window:CreateTab("Di chuyển", 4483362458)
-local TabGfx = Window:CreateTab("Đồ họa", 4483362458)
+local old=parent:FindFirstChild("dtpvp"); if old then old:Destroy() end
+local g=Instance.new("ScreenGui"); g.Name="dtpvp"; g.ResetOnSpawn=false; g.IgnoreGuiInset=true; g.ZIndexBehavior=Enum.ZIndexBehavior.Sibling; g.Parent=parent
 
-Tab:CreateSection("Chức năng chính")
-Tab:CreateToggle({
-    Name = "Silent Aim 360",
-    CurrentValue = true,
-    Flag = "Aimbot",
-    Callback = function(Value) cfg.aimbot = Value end,
-})
-Tab:CreateToggle({
-    Name = "No Stun (Không khựng)",
-    CurrentValue = true,
-    Flag = "NoStun",
-    Callback = function(Value) cfg.noStun = Value end,
-})
-Tab:CreateToggle({
-    Name = "ESP (Hiện máu)",
-    CurrentValue = true,
-    Flag = "ESP",
-    Callback = function(Value) cfg.esp = Value end,
-})
-Tab:CreateToggle({
-    Name = "Tracer (Đường chỉa)",
-    CurrentValue = true,
-    Flag = "Tracer",
-    Callback = function(Value) cfg.tracer = Value end,
-})
-Tab:CreateToggle({
-    Name = "Vòng tròn FOV",
-    CurrentValue = true,
-    Flag = "FOV",
-    Callback = function(Value) cfg.fovEnabled = Value end,
-})
+local f=Instance.new("Frame"); f.Size=UDim2.fromOffset(400,460); f.Position=UDim2.new(0,40,0,60); f.BackgroundColor3=Color3.fromRGB(20,15,30); f.Parent=g
+f.Active = true
+Instance.new("UICorner",f).CornerRadius=UDim.new(0,16)
+local st=Instance.new("UIStroke"); st.Color=Color3.fromRGB(255,120,200); st.Thickness=1.5; st.Transparency=.2; st.Parent=f
 
-Tab:CreateSection("Tùy chỉnh khoảng cách")
-Tab:CreateSlider({
-    Name = "Kích thước FOV",
-    Range = {50, 500},
-    Increment = 10,
-    Suffix = "px",
-    CurrentValue = 150,
-    Flag = "FOVSize",
-    Callback = function(Value) cfg.fovRadius = Value end,
-})
-Tab:CreateSlider({
-    Name = "Khoảng cách Aim",
-    Range = {100, 2000},
-    Increment = 50,
-    Suffix = "m",
-    CurrentValue = 1000,
-    Flag = "AimRange",
-    Callback = function(Value) cfg.range = Value end,
-})
-Tab:CreateSlider({
-    Name = "Khoảng cách ESP",
-    Range = {100, 5000},
-    Increment = 100,
-    Suffix = "m",
-    CurrentValue = 2000,
-    Flag = "ESPDist",
-    Callback = function(Value) cfg.espDist = Value end,
-})
+local header=Instance.new("Frame"); header.Size=UDim2.new(1,0,0,50); header.BackgroundColor3=Color3.fromRGB(35,25,55); header.Parent=f
+header.Active = true
+Instance.new("UICorner",header).CornerRadius=UDim.new(0,16)
+local fixh=Instance.new("Frame"); fixh.Size=UDim2.new(1,0,0,16); fixh.Position=UDim2.new(0,0,1,-16); fixh.BackgroundColor3=Color3.fromRGB(35,25,55); fixh.Parent=header
+local grad=Instance.new("UIGradient"); grad.Color=ColorSequence.new({ColorSequenceKeypoint.new(0,Color3.fromRGB(255,120,200)),ColorSequenceKeypoint.new(1,Color3.fromRGB(160,100,255))}); grad.Rotation=25; grad.Parent=header
 
-TabMove:CreateSlider({
-    Name = "Tốc độ chạy",
-    Range = {16, 300},
-    Increment = 1,
-    Suffix = "studs",
-    CurrentValue = 120,
-    Flag = "Speed",
-    Callback = function(Value) cfg.ws = Value end,
-})
-TabMove:CreateSlider({
-    Name = "Độ nhảy",
-    Range = {50, 300},
-    Increment = 1,
-    Suffix = "studs",
-    CurrentValue = 180,
-    Flag = "Jump",
-    Callback = function(Value) cfg.jp = Value end,
-})
+local title=Instance.new("TextLabel"); title.Size=UDim2.new(1,-100,1,0); title.Position=UDim2.fromOffset(16,0); title.BackgroundTransparency=1; title.Text="DT PVP"; title.TextColor3=Color3.fromRGB(255,255,255); title.Font=Enum.Font.FredokaOne; title.TextSize=28; title.TextXAlignment=Enum.TextXAlignment.Left; title.Parent=header
+title.Active = false
+local ts=Instance.new("UIStroke"); ts.Color=Color3.fromRGB(100,20,60); ts.Thickness=1.5; ts.Transparency=.3; ts.Parent=title
 
-TabGfx:CreateToggle({
-    Name = "Fix Lag (Bật lên là mượt)",
-    CurrentValue = false,
-    Flag = "FixLag",
-    Callback = function(Value) 
-        if Value then applyLowGFX() end 
-    end,
-})
+local xBtn=Instance.new("TextButton"); xBtn.Size=UDim2.fromOffset(24,24); xBtn.Position=UDim2.new(1,-32,0.5,-12); xBtn.BackgroundColor3=Color3.fromRGB(255,60,100); xBtn.Text="X"; xBtn.TextColor3=Color3.fromRGB(255,255,255); xBtn.Font=Enum.Font.GothamBold; xBtn.TextSize=14; xBtn.Parent=header
+Instance.new("UICorner",xBtn).CornerRadius=UDim.new(0,6)
+xBtn.MouseButton1Click:Connect(function() 
+    if isLowGfx then applyLowGFX(false) end
+    for plr in pairs(espData) do remESP(plr) end
+    if fovCircle then fovCircle:Remove() end
+    if tracerLine then tracerLine:Remove() end
+    running=false; g:Destroy() 
+end)
 
-Rayfield:Notify({
-    Title = "dt pvp",
-    Content = "Chào bạn đã đến với DT PVP!",
-    Duration = 5,
-    Image = 4483362458,
-})
+local mBtn=Instance.new("TextButton"); mBtn.Size=UDim2.fromOffset(24,24); mBtn.Position=UDim2.new(1,-62,0.5,-12); mBtn.BackgroundColor3=Color3.fromRGB(80,60,120); mBtn.Text="-"; mBtn.TextColor3=Color3.fromRGB(255,255,255); mBtn.Font=Enum.Font.GothamBold; mBtn.TextSize=20; mBtn.Parent=header
+Instance.new("UICorner",mBtn).CornerRadius=UDim.new(0,6)
+
+local tabBar=Instance.new("Frame"); tabBar.Size=UDim2.new(1,-20,0,32); tabBar.Position=UDim2.fromOffset(10,60); tabBar.BackgroundColor3=Color3.fromRGB(30,20,45); tabBar.Parent=f
+Instance.new("UICorner",tabBar).CornerRadius=UDim.new(0,8)
+local tabL=Instance.new("UIListLayout"); tabL.FillDirection=Enum.FillDirection.Horizontal; tabL.Padding=UDim.new(0,3); tabL.Parent=tabBar
+local tabPad=Instance.new("UIPadding"); tabPad.PaddingLeft=UDim.new(0,6); tabPad.PaddingTop=UDim.new(0,4); tabPad.PaddingBottom=UDim.new(0,4); tabPad.Parent=tabBar
+
+local tabs={} local pages={} local currentTab=1
+
+local minimized=false
+mBtn.MouseButton1Click:Connect(function()
+    minimized=not minimized
+    tabBar.Visible=not minimized
+    for _,p in pairs(pages)do p.Visible=false end
+    if not minimized and pages[currentTab] then pages[currentTab].Visible=true end
+    Tween:Create(f,TweenInfo.new(.2,Enum.EasingStyle.Quad),{Size=minimized and UDim2.fromOffset(400,50) or UDim2.fromOffset(400,460)}):Play()
+end)
+
+local function makeTab(name,order,idx)
+    local btn=Instance.new("TextButton"); btn.Size=UDim2.fromOffset(72,24); btn.BackgroundColor3=Color3.fromRGB(45,35,65); btn.Text=name; btn.TextColor3=Color3.fromRGB(200,180,220); btn.Font=Enum.Font.GothamBold; btn.TextSize=11; btn.LayoutOrder=order; btn.AutoButtonColor=false; btn.Parent=tabBar
+    Instance.new("UICorner",btn).CornerRadius=UDim.new(0,6)
+    local page=Instance.new("ScrollingFrame"); page.Size=UDim2.new(1,-20,1,-110); page.Position=UDim2.fromOffset(10,100); page.BackgroundTransparency=1; page.ScrollBarThickness=2; page.ScrollBarImageColor3=Color3.fromRGB(255,120,200); page.Visible=false; page.Parent=f
+    local pl=Instance.new("UIListLayout"); pl.Padding=UDim.new(0,6); pl.Parent=page
+    tabs[idx]=btn; pages[idx]=page
+    btn.MouseButton1Click:Connect(function()
+        if minimized then return end
+        currentTab=idx
+        for i,b in ipairs(tabs)do
+            if i==idx then b.BackgroundColor3=Color3.fromRGB(255,120,200); b.TextColor3=Color3.fromRGB(255,255,255); pages[i].Visible=true
+            else b.BackgroundColor3=Color3.fromRGB(45,35,65); b.TextColor3=Color3.fromRGB(200,180,220); pages[i].Visible=false end
+        end
+    end)
+    return page
+end
+
+local pageMain=makeTab("Chính",1,1)
+local pageMove=makeTab("Di chuyển",2,2)
+local pageKey=makeTab("Phím tắt",3,3)
+local pageGfx=makeTab("Đồ họa",4,4)
+pages[1].Visible=true
+tabs[1].BackgroundColor3=Color3.fromRGB(255,120,200)
+tabs[1].TextColor3=Color3.fromRGB(255,255,255)
+
+local function section(par,label)
+    local lbl=Instance.new("TextLabel"); lbl.Size=UDim2.new(1,0,0,16); lbl.BackgroundTransparency=1; lbl.Text=label; lbl.TextColor3=Color3.fromRGB(255,160,220); lbl.Font=Enum.Font.GothamBlack; lbl.TextSize=11; lbl.TextXAlignment=Enum.TextXAlignment.Left; lbl.Parent=par
+    local pad=Instance.new("UIPadding"); pad.PaddingLeft=UDim.new(0,4); pad.Parent=lbl
+end
+
+local function tog(par,lbl,init,cb)
+    local row=Instance.new("TextButton"); row.Size=UDim2.new(1,-4,0,32); row.BackgroundColor3=Color3.fromRGB(30,20,45); row.Text=""; row.AutoButtonColor=false; row.Parent=par
+    Instance.new("UICorner",row).CornerRadius=UDim.new(0,8)
+    local l2=Instance.new("TextLabel"); l2.Size=UDim2.new(1,-50,1,0); l2.Position=UDim2.fromOffset(10,0); l2.BackgroundTransparency=1; l2.Text=lbl; l2.TextColor3=Color3.fromRGB(240,230,255); l2.TextXAlignment=Enum.TextXAlignment.Left; l2.Font=Enum.Font.GothamBold; l2.TextSize=13; l2.Parent=row
+    local s=init
+    local sw=Instance.new("Frame"); sw.Size=UDim2.fromOffset(36,18); sw.Position=UDim2.new(1,-44,0.5,-9); sw.BackgroundColor3=s and Color3.fromRGB(255,120,200) or Color3.fromRGB(50,40,70); sw.Parent=row
+    Instance.new("UICorner",sw).CornerRadius=UDim.new(1,0)
+    local kn=Instance.new("Frame"); kn.Size=UDim2.fromOffset(14,14); kn.Position=s and UDim2.new(1,-16,0.5,-7) or UDim2.new(0,2,0.5,-7); kn.BackgroundColor3=Color3.fromRGB(255,255,255); kn.Parent=sw
+    Instance.new("UICorner",kn).CornerRadius=UDim.new(1,0)
+    row.MouseButton1Click:Connect(function()
+        s=not s; sw.BackgroundColor3=s and Color3.fromRGB(255,120,200) or Color3.fromRGB(50,40,70)
+        Tween:Create(kn,TweenInfo.new(.15),{Position=s and UDim2.new(1,-16,0.5,-7) or UDim2.new(0,2,0.5,-7)}):Play()
+        if cb then pcall(cb,s) end
+    end)
+end
+
+local function slider(par,lbl,min,max,init,setter)
+    local row=Instance.new("TextButton"); row.Size=UDim2.new(1,-4,0,44); row.BackgroundColor3=Color3.fromRGB(30,20,45); row.Text=""; row.AutoButtonColor=false; row.Parent=par
+    Instance.new("UICorner",row).CornerRadius=UDim.new(0,8)
+    local n=Instance.new("TextLabel"); n.Size=UDim2.new(1,-60,0,16); n.Position=UDim2.fromOffset(10,4); n.BackgroundTransparency=1; n.Text=lbl; n.TextColor3=Color3.fromRGB(240,230,255); n.TextXAlignment=Enum.TextXAlignment.Left; n.Font=Enum.Font.GothamBold; n.TextSize=12; n.Parent=row
+    local v=Instance.new("TextLabel"); v.Size=UDim2.fromOffset(40,16); v.Position=UDim2.new(1,-50,0,4); v.BackgroundTransparency=1; v.Text=tostring(init); v.TextColor3=Color3.fromRGB(255,120,200); v.Font=Enum.Font.GothamBlack; v.TextSize=12; v.TextXAlignment=Enum.TextXAlignment.Right; v.Parent=row
+    local bar=Instance.new("Frame"); bar.Size=UDim2.new(1,-20,0,6); bar.Position=UDim2.new(0,10,1,-16); bar.BackgroundColor3=Color3.fromRGB(50,40,70); bar.Parent=row
+    Instance.new("UICorner",bar).CornerRadius=UDim.new(1,0)
+    local pct=(init-min)/(max-min)
+    local fill=Instance.new("Frame"); fill.Size=UDim2.new(pct,0,1,0); fill.BackgroundColor3=Color3.fromRGB(255,120,200); fill.Parent=bar
+    Instance.new("UICorner",fill).CornerRadius=UDim.new(1,0)
+    local knob=Instance.new("Frame"); knob.Size=UDim2.fromOffset(12,12); knob.Position=UDim2.new(pct,-6,.5,-6); knob.BackgroundColor3=Color3.fromRGB(255,255,255); knob.Parent=bar
+    Instance.new("UICorner",knob).CornerRadius=UDim.new(1,0)
+    local dragging=false
+    local function update(x)
+        local rel=math.clamp((x-bar.AbsolutePosition.X)/bar.AbsoluteSize.X,0,1)
+        local val=math.floor(min+(max-min)*rel+0.5)
+        fill.Size=UDim2.new(rel,0,1,0); knob.Position=UDim2.new(rel,-6,.5,-6); v.Text=tostring(val); setter(val)
+    end
+    row.InputBegan:Connect(function(i) if i.UserInputType==Enum.UserInputType.MouseButton1 or i.UserInputType==Enum.UserInputType.Touch then dragging=true; update(i.Position.X) end end)
+    UIS.InputChanged:Connect(function(i) if dragging and (i.UserInputType==Enum.UserInputType.MouseMovement or i.UserInputType==Enum.UserInputType.Touch) then update(i.Position.X) end end)
+    UIS.InputEnded:Connect(function(i) if i.UserInputType==Enum.UserInputType.MouseButton1 or i.UserInputType==Enum.UserInputType.Touch then dragging=false end end)
+end
+
+local bindTarget=nil
+local function hkRow(par,lbl,keyName)
+    local row=Instance.new("TextButton"); row.Size=UDim2.new(1,-4,0,32); row.BackgroundColor3=Color3.fromRGB(25,15,35); row.Text=""; row.AutoButtonColor=false; row.Parent=par
+    Instance.new("UICorner",row).CornerRadius=UDim.new(0,8)
+    local n=Instance.new("TextLabel"); n.Size=UDim2.new(1,-90,1,0); n.Position=UDim2.fromOffset(10,0); n.BackgroundTransparency=1; n.Text=lbl; n.TextColor3=Color3.fromRGB(220,200,240); n.TextXAlignment=Enum.TextXAlignment.Left; n.Font=Enum.Font.GothamBold; n.TextSize=12; n.Parent=row
+    
+    local k=Instance.new("TextButton"); k.Size=UDim2.fromOffset(70,20); k.Position=UDim2.new(1,-80,0.5,-10); k.BackgroundColor3=Color3.fromRGB(60,40,90); 
+    k.Text = keys[keyName] and keys[keyName].Name or "Chưa đặt"
+    k.TextColor3=Color3.fromRGB(255,120,200); k.Font=Enum.Font.GothamBlack; k.TextSize=12; k.AutoButtonColor=false; k.Parent=row
+    Instance.new("UICorner",k).CornerRadius=UDim.new(0,4)
+    
+    k.MouseButton1Click:Connect(function()
+        k.Text="Bấm phím..."
+        bindTarget=function(kc) keys[keyName]=kc; k.Text=kc.Name end
+    end)
+end
+
+section(pageMain,"CHỨC NĂNG CHÍNH")
+tog(pageMain,"Silent Aim 360",true,function(x)cfg.aimbot=x end)
+tog(pageMain,"Chống Khựng (No Stun)",true,function(x)cfg.noStun=x end)
+tog(pageMain,"ESP (Hiện Máu)",true,function(x)cfg.esp=x end)
+tog(pageMain,"Đường Chỉa (Tracer)",true,function(x)cfg.tracer=x end)
+tog(pageMain,"Vòng Tròn FOV",true,function(x)cfg.fovEnabled=x end)
+
+section(pageMain,"TÙY CHỈNH KHOẢNG CÁCH")
+slider(pageMain,"Kích Thước FOV",50,500,cfg.fovRadius,function(x)cfg.fovRadius=x end)
+slider(pageMain,"Khoảng Cách Aim",100,2000,cfg.range,function(x)cfg.range=x end)
+slider(pageMain,"Khoảng Cách ESP",100,5000,cfg.espDist,function(x)cfg.espDist=x end)
+
+section(pageMove,"DI CHUYỂN")
+slider(pageMove,"Tốc Độ Chạy",16,300,cfg.ws,function(x)cfg.ws=x end)
+slider(pageMove,"Độ Nhảy",50,300,cfg.jp,function(x)cfg.jp=x end)
+
+section(pageKey,"PHÍM TẮT")
+hkRow(pageKey,"Bật/Tắt Aim","aimbot")
+hkRow(pageKey,"Bật/Tắt ESP","esp")
+
+section(pageGfx,"TỐI ƯU HÓA ĐỒ HỌA")
+tog(pageGfx,"Fix Lag Cơ Bản (Mượt Hơn)",false,function(x)
+    applyLowGFX(x)
+end)
+
+UIS.InputBegan:Connect(function(i,gp)
+    if bindTarget then bindTarget(i.KeyCode); bindTarget=nil; return end
+    if gp then return end
+    if keys.aimbot and i.KeyCode==keys.aimbot then cfg.aimbot=not cfg.aimbot end
+    if keys.esp and i.KeyCode==keys.esp then cfg.esp=not cfg.esp end
+end)
+
+-- ===== ICON CHỮ <3 =====
+local ov=Instance.new("TextButton"); ov.Size=UDim2.fromOffset(58,58); ov.Position=UDim2.new(1,-80,0,24); ov.BackgroundColor3=Color3.fromRGB(20,15,30); ov.Text=""; ov.AutoButtonColor=false; ov.Parent=g
+Instance.new("UICorner",ov).CornerRadius=UDim.new(0,14)
+local ovs=Instance.new("UIStroke"); ovs.Color=Color3.fromRGB(255,120,200); ovs.Thickness=1.5; ovs.Parent=ov
+local ovg=Instance.new("UIGradient"); ovg.Color=ColorSequence.new({ColorSequenceKeypoint.new(0,Color3.fromRGB(255,120,200)),ColorSequenceKeypoint.new(1,Color3.fromRGB(160,100,255))}); ovg.Rotation=45; ovg.Parent=ov
+
+local iconTxt=Instance.new("TextLabel")
+iconTxt.Size=UDim2.new(1,0,1,0)
+iconTxt.BackgroundTransparency=1
+iconTxt.Text="<3"
+iconTxt.TextColor3=Color3.fromRGB(255,120,200)
+iconTxt.Font=Enum.Font.FredokaOne
+iconTxt.TextSize=36
+iconTxt.Parent=ov
+
+local iconStroke=Instance.new("UIStroke")
+iconStroke.Color=Color3.fromRGB(100,20,60)
+iconStroke.Thickness=1.5
+iconStroke.Transparency=0.3
+iconStroke.Parent=iconTxt
+
+ov.MouseButton1Click:Connect(function()
+    f.Visible=not f.Visible
+end)
+
+task.spawn(function()
+    while running and ov.Parent do
+        task.wait(.15)
+        local active = cfg.aimbot
+        ovs.Color=active and Color3.fromRGB(255,120,200) or Color3.fromRGB(90,90,110)
+        iconTxt.TextColor3=active and Color3.fromRGB(255,120,200) or Color3.fromRGB(90,90,110)
+        ovg.Enabled=active
+    end
+end)
+
+-- ===== DRAG MENU CHUẨN (LÁCH DELTA CRASH) =====
+local dragging = false
+local dragStartMouse = nil
+local startPos = nil
+
+UIS.InputBegan:Connect(function(input)
+    if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+        local mPos = UIS:GetMouseLocation()
+        local hAbs = header.AbsolutePosition
+        local hSize = header.AbsoluteSize
+        if mPos.X >= hAbs.X and mPos.X <= hAbs.X + hSize.X and
+           mPos.Y >= hAbs.Y and mPos.Y <= hAbs.Y + hSize.Y then
+            dragging = true
+            dragStartMouse = mPos
+            startPos = f.Position
+        end
+    end
+end)
+
+UIS.InputEnded:Connect(function(input)
+    if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+        dragging = false
+    end
+end)
+
+RS.RenderStepped:Connect(function()
+    if dragging and running then
+        local currentPos = UIS:GetMouseLocation()
+        local delta = currentPos - dragStartMouse
+        f.Position = UDim2.new(startPos.X.Scale, startPos.X.Offset + delta.X, startPos.Y.Scale, startPos.Y.Offset + delta.Y)
+    end
+end)
+
+print("[dt pvp] loaded")
