@@ -23,53 +23,34 @@ local keys={aimbot=nil, esp=nil}
 local function hum(c) return c and c:FindFirstChildOfClass("Humanoid") end
 local function hrp(c) return c and c:FindFirstChild("HumanoidRootPart") end
 
--- ===== FIX LAG (KHÔI PHỤC CHÍNH XÁC) =====
+-- ===== FIX LAG (CHỈ BẬT, KHÔNG TẮT) =====
 local isLowGfx = false
-local lighting = game:GetService("Lighting")
-local gfxCache = {}
-
-local function applyLowGFX(state)
-    isLowGfx = state
-    if state then
-        if not gfxCache.saved then
-            gfxCache.saved = true
-            gfxCache.shadows = lighting.GlobalShadows
-            gfxCache.brightness = lighting.Brightness
-            gfxCache.fogEnd = lighting.FogEnd
-            gfxCache.envDiff = lighting.EnvironmentDiffuseScale
-            gfxCache.envSpec = lighting.EnvironmentSpecularScale
-            gfxCache.postfx = {}
-            
-            lighting.GlobalShadows = false
-            lighting.Brightness = 0
-            lighting.FogEnd = 100000
-            lighting.EnvironmentDiffuseScale = 0
-            lighting.EnvironmentSpecularScale = 0
-            
-            for _,v in pairs(lighting:GetChildren()) do
-                if v:IsA("PostEffect") or v:IsA("Atmosphere") then
-                    gfxCache.postfx[v] = v.Enabled
+local function applyLowGFX()
+    if isLowGfx then return end
+    isLowGfx = true
+    local lighting = game:GetService("Lighting")
+    
+    lighting.GlobalShadows = false
+    lighting.FogEnd = 100000
+    for _,v in pairs(lighting:GetChildren()) do
+        if v:IsA("PostEffect") or v:IsA("Atmosphere") then v.Enabled = false end
+    end
+    
+    task.spawn(function()
+        for _,v in ipairs(workspace:GetDescendants()) do
+            pcall(function()
+                if v:IsA("BasePart") then
+                    v.Material = Enum.Material.SmoothPlastic
+                    v.Reflectance = 0
+                    v.CastShadow = false
+                elseif v:IsA("Decal") or v:IsA("Texture") then
+                    v.Transparency = 1
+                elseif v:IsA("ParticleEmitter") or v:IsA("Smoke") or v:IsA("Fire") or v:IsA("Sparkles") then
                     v.Enabled = false
                 end
-            end
+            end)
         end
-    else
-        if gfxCache.saved then
-            gfxCache.saved = false
-            lighting.GlobalShadows = gfxCache.shadows
-            lighting.Brightness = gfxCache.brightness
-            lighting.FogEnd = gfxCache.fogEnd
-            lighting.EnvironmentDiffuseScale = gfxCache.envDiff
-            lighting.EnvironmentSpecularScale = gfxCache.envSpec
-            
-            for v, enabled in pairs(gfxCache.postfx) do
-                if v and v.Parent then
-                    v.Enabled = enabled
-                end
-            end
-            gfxCache = {}
-        end
-    end
+    end)
 end
 
 -- AIM / ESP LOGIC
@@ -353,7 +334,6 @@ local ts=Instance.new("UIStroke"); ts.Color=Color3.fromRGB(100,20,60); ts.Thickn
 local xBtn=Instance.new("TextButton"); xBtn.Size=UDim2.fromOffset(24,24); xBtn.Position=UDim2.new(1,-32,0.5,-12); xBtn.BackgroundColor3=Color3.fromRGB(255,60,100); xBtn.Text="X"; xBtn.TextColor3=Color3.fromRGB(255,255,255); xBtn.Font=Enum.Font.GothamBold; xBtn.TextSize=14; xBtn.Parent=header
 Instance.new("UICorner",xBtn).CornerRadius=UDim.new(0,6)
 xBtn.MouseButton1Click:Connect(function() 
-    if isLowGfx then applyLowGFX(false) end
     for plr in pairs(espData) do remESP(plr) end
     if fovCircle then fovCircle:Remove() end
     if tracerLine then tracerLine:Remove() end
@@ -487,7 +467,7 @@ hkRow(pageKey,"Bật/Tắt ESP","esp")
 
 section(pageGfx,"TỐI ƯU HÓA ĐỒ HỌA")
 tog(pageGfx,"Fix Lag Cơ Bản (Mượt Hơn)",false,function(x)
-    applyLowGFX(x)
+    if x then applyLowGFX() end
 end)
 
 UIS.InputBegan:Connect(function(i,gp)
@@ -532,16 +512,22 @@ task.spawn(function()
     end
 end)
 
--- ===== DRAG MENU CHUẨN CHO DELTA =====
+-- ===== DRAG MENU LÁCH DELTA BẰNG MOUSE LOCATION =====
 local dragging = false
-local dragStart = nil
+local dragStartMouse = nil
 local startPos = nil
 
-header.InputBegan:Connect(function(input)
+UIS.InputBegan:Connect(function(input)
     if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
-        dragging = true
-        dragStart = input.Position
-        startPos = f.Position
+        local mPos = UIS:GetMouseLocation()
+        local hAbs = header.AbsolutePosition
+        local hSize = header.AbsoluteSize
+        if mPos.X >= hAbs.X and mPos.X <= hAbs.X + hSize.X and
+           mPos.Y >= hAbs.Y and mPos.Y <= hAbs.Y + hSize.Y then
+            dragging = true
+            dragStartMouse = mPos
+            startPos = f.Position
+        end
     end
 end)
 
@@ -551,11 +537,10 @@ UIS.InputEnded:Connect(function(input)
     end
 end)
 
--- Dùng RenderStepped bắt toạ độ chuột liên tục, lách hoàn toàn Delta
 RS.RenderStepped:Connect(function()
     if dragging and running then
-        local mPos = UIS:GetMouseLocation()
-        local delta = Vector2.new(mPos.X, mPos.Y - 36) - dragStart
+        local currentPos = UIS:GetMouseLocation()
+        local delta = currentPos - dragStartMouse
         f.Position = UDim2.new(startPos.X.Scale, startPos.X.Offset + delta.X, startPos.Y.Scale, startPos.Y.Offset + delta.Y)
     end
 end)
