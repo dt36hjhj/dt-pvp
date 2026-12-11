@@ -234,6 +234,17 @@ RS.RenderStepped:Connect(function()
                 if onT and onB then
                     local h2=math.abs(br.Y-tl.Y)*cfg.espScale; local w2=h2*0.55
                     local cx=(tl.X+br.X)/2; local y1=tl.Y-(h2-math.abs(br.Y-tl.Y))/2
+
+                    -- LOGIC MÀU TÊN THEO TEAM
+                    local tName = plr.Team and plr.Team.Name or ""
+                    if tName == "Pirates" then
+                        d.n.Color = Color3.fromRGB(255, 60, 60) -- Hải tặc: Đỏ
+                    elseif tName == "Marines" then
+                        d.n.Color = Color3.fromRGB(60, 120, 255) -- Hải quân: Xanh dương
+                    else
+                        d.n.Color = Color3.fromRGB(255, 255, 255) -- Khác: Trắng
+                    end
+
                     d.n.Visible=true; d.n.Text=plr.Name.." ["..math.floor(dist).."m]"; d.n.Position=Vector2.new(cx,y1-16)
                     d.b.Visible=true; d.b.Size=Vector2.new(w2,h2); d.b.Position=Vector2.new(cx-w2/2,y1)
                     d.hp.Visible=true; d.hp.Text=tostring(math.ceil(h.Health)).." / "..tostring(math.ceil(h.MaxHealth))
@@ -244,12 +255,18 @@ RS.RenderStepped:Connect(function()
             end
         end
     end
+    
+    -- LOGIC TRACER: CHỈ HIỆN KHI KHÁC TEAM (PvP)
     if tracerLine then
         if cfg.aimbot and cfg.tracer and tgt and tgt.Character then
             local tPart=tgt.Character:FindFirstChild(cfg.part) or hrp(tgt.Character)
             if tPart then
+                -- Kiểm tra PvP (Khác team)
+                local isPvp = true
+                if tgt.Team and lp.Team and tgt.Team == lp.Team then isPvp = false end
+
                 local sp,onScreen=cam:WorldToViewportPoint(tPart.Position)
-                if onScreen then
+                if onScreen and isPvp then
                     tracerLine.From=Vector2.new(cam.ViewportSize.X/2, cam.ViewportSize.Y/2)
                     tracerLine.To=Vector2.new(sp.X, sp.Y)
                     tracerLine.Visible=true
@@ -257,6 +274,7 @@ RS.RenderStepped:Connect(function()
             end
         else tracerLine.Visible=false end
     end
+
     -- FRUIT ESP
     if useDrawing then
         for _, obj in ipairs(workspace:GetChildren()) do
