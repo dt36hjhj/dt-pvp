@@ -18,35 +18,12 @@ local cfg={
     fovEnabled=true, fovRadius=150,
     tracer=true,
     fruitEsp=true,
-    fastAttack=true,
-    invisible=false
+    fastAttack=true
 }
 local keys={aimbot=nil, esp=nil}
 
 local function hum(c) return c and c:FindFirstChildOfClass("Humanoid") end
 local function hrp(c) return c and c:FindFirstChild("HumanoidRootPart") end
-
--- HÀM TÀNG HÌNH
-local function setInvisible(state)
-    if not lp.Character then return end
-    for _, v in ipairs(lp.Character:GetDescendants()) do
-        if v:IsA("BasePart") and v.Name ~= "HumanoidRootPart" then
-            if state then
-                if not v:GetAttribute("oldTrans") then v:SetAttribute("oldTrans", v.Transparency) end
-                v.Transparency = 1
-            else
-                if v:GetAttribute("oldTrans") then v.Transparency = v:GetAttribute("oldTrans") end
-            end
-        elseif v:IsA("Decal") or v:IsA("Texture") then
-            if state then
-                if not v:GetAttribute("oldTrans") then v:SetAttribute("oldTrans", v.Transparency) end
-                v.Transparency = 1
-            else
-                if v:GetAttribute("oldTrans") then v.Transparency = v:GetAttribute("oldTrans") end
-            end
-        end
-    end
-end
 
 -- AIM / ESP LOGIC
 local tgt=nil
@@ -481,10 +458,6 @@ section(pageMain,"CHỨC NĂNG CHÍNH")
 tog(pageMain,"Silent Aim 360",true,function(x)cfg.aimbot=x end)
 tog(pageMain,"Chống Khựng (No Stun)",true,function(x)cfg.noStun=x end)
 tog(pageMain,"Fast Attack (Đánh Nhanh)",true,function(x)cfg.fastAttack=x end)
-tog(pageMain,"Tàng Hình (Invisible)",false,function(x)
-    cfg.invisible=x
-    setInvisible(x)
-end)
 
 section(pageVisual,"VISUAL & ESP")
 tog(pageVisual,"ESP (Hiện Máu)",true,function(x)cfg.esp=x end)
