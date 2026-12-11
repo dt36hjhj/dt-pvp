@@ -23,7 +23,7 @@ local keys={aimbot=nil, esp=nil}
 local function hum(c) return c and c:FindFirstChildOfClass("Humanoid") end
 local function hrp(c) return c and c:FindFirstChild("HumanoidRootPart") end
 
--- FIX LAG
+-- ===== FIX LAG (KHÔI PHỤC CHÍNH XÁC) =====
 local isLowGfx = false
 local lighting = game:GetService("Lighting")
 local gfxCache = {}
@@ -31,11 +31,21 @@ local gfxCache = {}
 local function applyLowGFX(state)
     isLowGfx = state
     if state then
-        if not gfxCache.shadows then
+        if not gfxCache.saved then
+            gfxCache.saved = true
             gfxCache.shadows = lighting.GlobalShadows
+            gfxCache.brightness = lighting.Brightness
+            gfxCache.fogEnd = lighting.FogEnd
+            gfxCache.envDiff = lighting.EnvironmentDiffuseScale
+            gfxCache.envSpec = lighting.EnvironmentSpecularScale
             gfxCache.postfx = {}
+            
             lighting.GlobalShadows = false
+            lighting.Brightness = 0
             lighting.FogEnd = 100000
+            lighting.EnvironmentDiffuseScale = 0
+            lighting.EnvironmentSpecularScale = 0
+            
             for _,v in pairs(lighting:GetChildren()) do
                 if v:IsA("PostEffect") or v:IsA("Atmosphere") then
                     gfxCache.postfx[v] = v.Enabled
@@ -44,11 +54,17 @@ local function applyLowGFX(state)
             end
         end
     else
-        if gfxCache.shadows ~= nil then
+        if gfxCache.saved then
+            gfxCache.saved = false
             lighting.GlobalShadows = gfxCache.shadows
+            lighting.Brightness = gfxCache.brightness
+            lighting.FogEnd = gfxCache.fogEnd
+            lighting.EnvironmentDiffuseScale = gfxCache.envDiff
+            lighting.EnvironmentSpecularScale = gfxCache.envSpec
+            
             for v, enabled in pairs(gfxCache.postfx) do
                 if v and v.Parent then
-                    v.Enabled = enabled -- Trả lại CHÍNH XÁC trạng thái cũ, không bật bừa
+                    v.Enabled = enabled
                 end
             end
             gfxCache = {}
@@ -331,7 +347,7 @@ local fixh=Instance.new("Frame"); fixh.Size=UDim2.new(1,0,0,16); fixh.Position=U
 local grad=Instance.new("UIGradient"); grad.Color=ColorSequence.new({ColorSequenceKeypoint.new(0,Color3.fromRGB(255,120,200)),ColorSequenceKeypoint.new(1,Color3.fromRGB(160,100,255))}); grad.Rotation=25; grad.Parent=header
 
 local title=Instance.new("TextLabel"); title.Size=UDim2.new(1,-100,1,0); title.Position=UDim2.fromOffset(16,0); title.BackgroundTransparency=1; title.Text="DT PVP"; title.TextColor3=Color3.fromRGB(255,255,255); title.Font=Enum.Font.FredokaOne; title.TextSize=28; title.TextXAlignment=Enum.TextXAlignment.Left; title.Parent=header
-title.Active = false -- FIX KÉO THẢ
+title.Active = false
 local ts=Instance.new("UIStroke"); ts.Color=Color3.fromRGB(100,20,60); ts.Thickness=1.5; ts.Transparency=.3; ts.Parent=title
 
 local xBtn=Instance.new("TextButton"); xBtn.Size=UDim2.fromOffset(24,24); xBtn.Position=UDim2.new(1,-32,0.5,-12); xBtn.BackgroundColor3=Color3.fromRGB(255,60,100); xBtn.Text="X"; xBtn.TextColor3=Color3.fromRGB(255,255,255); xBtn.Font=Enum.Font.GothamBold; xBtn.TextSize=14; xBtn.Parent=header
@@ -516,9 +532,8 @@ task.spawn(function()
     end
 end)
 
--- ===== Drag =====
+-- ===== DRAG MENU CHUẨN CHO DELTA =====
 local dragging = false
-local dragInput = nil
 local dragStart = nil
 local startPos = nil
 
@@ -527,24 +542,20 @@ header.InputBegan:Connect(function(input)
         dragging = true
         dragStart = input.Position
         startPos = f.Position
-        
-        input.Changed:Connect(function()
-            if input.UserInputState == Enum.UserInputState.End then
-                dragging = false
-            end
-        end)
     end
 end)
 
-header.InputChanged:Connect(function(input)
-    if input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch then
-        dragInput = input
+UIS.InputEnded:Connect(function(input)
+    if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+        dragging = false
     end
 end)
 
-UIS.InputChanged:Connect(function(input)
-    if input == dragInput and dragging then
-        local delta = input.Position - dragStart
+-- Dùng RenderStepped bắt toạ độ chuột liên tục, lách hoàn toàn Delta
+RS.RenderStepped:Connect(function()
+    if dragging and running then
+        local mPos = UIS:GetMouseLocation()
+        local delta = Vector2.new(mPos.X, mPos.Y - 36) - dragStart
         f.Position = UDim2.new(startPos.X.Scale, startPos.X.Offset + delta.X, startPos.Y.Scale, startPos.Y.Offset + delta.Y)
     end
 end)
