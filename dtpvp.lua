@@ -19,13 +19,34 @@ local cfg={
     tracer=true,
     fruitEsp=true,
     fastAttack=true,
-    autoFarm=false,
-    autoHaki=true
+    invisible=false
 }
 local keys={aimbot=nil, esp=nil}
 
 local function hum(c) return c and c:FindFirstChildOfClass("Humanoid") end
 local function hrp(c) return c and c:FindFirstChild("HumanoidRootPart") end
+
+-- HÀM TÀNG HÌNH
+local function setInvisible(state)
+    if not lp.Character then return end
+    for _, v in ipairs(lp.Character:GetDescendants()) do
+        if v:IsA("BasePart") and v.Name ~= "HumanoidRootPart" then
+            if state then
+                if not v:GetAttribute("oldTrans") then v:SetAttribute("oldTrans", v.Transparency) end
+                v.Transparency = 1
+            else
+                if v:GetAttribute("oldTrans") then v.Transparency = v:GetAttribute("oldTrans") end
+            end
+        elseif v:IsA("Decal") or v:IsA("Texture") then
+            if state then
+                if not v:GetAttribute("oldTrans") then v:SetAttribute("oldTrans", v.Transparency) end
+                v.Transparency = 1
+            else
+                if v:GetAttribute("oldTrans") then v.Transparency = v:GetAttribute("oldTrans") end
+            end
+        end
+    end
+end
 
 -- AIM / ESP LOGIC
 local tgt=nil
@@ -117,7 +138,7 @@ pcall(function()
         return oldNewIdx(self,k,v)
     end)
 
-    -- FAST ATTACK (rewrite delay arg + FireServer hook)
+    -- FAST ATTACK
     mt.__namecall=newcclosure(function(self,...)
         local method=getnamecallmethod()
         if method=="FireServer" and typeof(self)=="Instance" and self:IsA("RemoteEvent") then
@@ -182,53 +203,6 @@ RS.RenderStepped:Connect(function()
         h.WalkSpeed=cfg.ws
         h.JumpPower=cfg.jp
         h.UseJumpPower=true
-    end
-end)
-
--- AUTO HAKI
-task.spawn(function()
-    while running and task.wait(.5) do
-        if cfg.autoHaki and lp.Character then
-            pcall(function()
-                local buso = lp.Backpack:FindFirstChild("Buso Haki")
-                local ken = lp.Backpack:FindFirstChild("Ken Haki")
-                if buso then hum(lp.Character):EquipTool(buso) end
-                if ken then hum(lp.Character):EquipTool(ken) end
-            end)
-        end
-    end
-end)
-
--- AUTO FARM (Đánh NPC gần nhất)
-task.spawn(function()
-    while running and task.wait(.15) do
-        if cfg.autoFarm and lp.Character then
-            local myRoot = hrp(lp.Character)
-            if myRoot then
-                local nearest, nd = nil, 20
-                for _, v in ipairs(workspace:GetDescendants()) do
-                    if v:IsA("Model") and v:FindFirstChildOfClass("Humanoid") and not P:GetPlayerFromCharacter(v) then
-                        local h = v:FindFirstChildOfClass("Humanoid")
-                        if h.Health > 0 and v:FindFirstChild("HumanoidRootPart") then
-                            local d = (v.HumanoidRootPart.Position - myRoot.Position).Magnitude
-                            if d < nd then nd = d; nearest = v end
-                        end
-                    end
-                end
-                if nearest then
-                    local tool = lp.Character:FindFirstChildOfClass("Tool")
-                    if tool then
-                        tool:Activate()
-                        pcall(function()
-                            local remote = game:GetService("ReplicatedStorage"):FindFirstChild("Remotes")
-                            if remote and remote:FindFirstChild("CommF_") then
-                                remote.CommF_:InvokeServer("attack", nearest.Humanoid)
-                            end
-                        end)
-                    end
-                end
-            end
-        end
     end
 end)
 
@@ -435,7 +409,7 @@ local function makeTab(name,order,idx)
 end
 
 local pageMain=makeTab("Chính",1,1)
-local pageFarm=makeTab("Farm",2,2)
+local pageVisual=makeTab("Visual",2,2)
 local pageMove=makeTab("Di chuyển",3,3)
 local pageKey=makeTab("Phím tắt",4,4)
 pages[1].Visible=true
@@ -506,20 +480,22 @@ end
 section(pageMain,"CHỨC NĂNG CHÍNH")
 tog(pageMain,"Silent Aim 360",true,function(x)cfg.aimbot=x end)
 tog(pageMain,"Chống Khựng (No Stun)",true,function(x)cfg.noStun=x end)
-tog(pageMain,"ESP (Hiện Máu)",true,function(x)cfg.esp=x end)
-tog(pageMain,"Đường Chỉa (Tracer)",true,function(x)cfg.tracer=x end)
-tog(pageMain,"Vòng Tròn FOV",true,function(x)cfg.fovEnabled=x end)
+tog(pageMain,"Fast Attack (Đánh Nhanh)",true,function(x)cfg.fastAttack=x end)
+tog(pageMain,"Tàng Hình (Invisible)",false,function(x)
+    cfg.invisible=x
+    setInvisible(x)
+end)
 
-section(pageMain,"TÙY CHỈNH KHOẢNG CÁCH")
-slider(pageMain,"Kích Thước FOV",50,500,cfg.fovRadius,function(x)cfg.fovRadius=x end)
-slider(pageMain,"Khoảng Cách Aim",100,2000,cfg.range,function(x)cfg.range=x end)
-slider(pageMain,"Khoảng Cách ESP",100,5000,cfg.espDist,function(x)cfg.espDist=x end)
+section(pageVisual,"VISUAL & ESP")
+tog(pageVisual,"ESP (Hiện Máu)",true,function(x)cfg.esp=x end)
+tog(pageVisual,"Đường Chỉa (Tracer)",true,function(x)cfg.tracer=x end)
+tog(pageVisual,"Fruit ESP (Xem Trái)",true,function(x)cfg.fruitEsp=x end)
+tog(pageVisual,"Vòng Tròn FOV",true,function(x)cfg.fovEnabled=x end)
 
-section(pageFarm,"FARM & TỰ ĐỘNG")
-tog(pageFarm,"Fast Attack (Đánh Nhanh)",true,function(x)cfg.fastAttack=x end)
-tog(pageFarm,"Auto Farm (Cày Quái)",false,function(x)cfg.autoFarm=x end)
-tog(pageFarm,"Auto Haki (Tự Bật)",true,function(x)cfg.autoHaki=x end)
-tog(pageFarm,"Fruit ESP (Xem Trái)",true,function(x)cfg.fruitEsp=x end)
+section(pageVisual,"TÙY CHỈNH KHOẢNG CÁCH")
+slider(pageVisual,"Kích Thước FOV",50,500,cfg.fovRadius,function(x)cfg.fovRadius=x end)
+slider(pageVisual,"Khoảng Cách Aim",100,2000,cfg.range,function(x)cfg.range=x end)
+slider(pageVisual,"Khoảng Cách ESP",100,5000,cfg.espDist,function(x)cfg.espDist=x end)
 
 section(pageMove,"DI CHUYỂN")
 slider(pageMove,"Tốc Độ Chạy",16,300,cfg.ws,function(x)cfg.ws=x end)
@@ -571,7 +547,7 @@ task.spawn(function()
     end
 end)
 
--- ===== DRAG MENU CHUẨN (XENO + DELTA) =====
+-- ===== DRAG MENU CHUẨN =====
 local dragging = false
 local dragInput = nil
 local dragStart = nil
