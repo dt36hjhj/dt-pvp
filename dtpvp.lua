@@ -235,14 +235,13 @@ RS.RenderStepped:Connect(function()
                     local h2=math.abs(br.Y-tl.Y)*cfg.espScale; local w2=h2*0.55
                     local cx=(tl.X+br.X)/2; local y1=tl.Y-(h2-math.abs(br.Y-tl.Y))/2
 
-                    -- LOGIC MÀU TÊN THEO TEAM
                     local tName = plr.Team and plr.Team.Name or ""
                     if tName == "Pirates" then
-                        d.n.Color = Color3.fromRGB(255, 60, 60) -- Hải tặc: Đỏ
+                        d.n.Color = Color3.fromRGB(255, 60, 60)
                     elseif tName == "Marines" then
-                        d.n.Color = Color3.fromRGB(60, 120, 255) -- Hải quân: Xanh dương
+                        d.n.Color = Color3.fromRGB(60, 120, 255)
                     else
-                        d.n.Color = Color3.fromRGB(255, 255, 255) -- Khác: Trắng
+                        d.n.Color = Color3.fromRGB(255, 255, 255)
                     end
 
                     d.n.Visible=true; d.n.Text=plr.Name.." ["..math.floor(dist).."m]"; d.n.Position=Vector2.new(cx,y1-16)
@@ -256,14 +255,17 @@ RS.RenderStepped:Connect(function()
         end
     end
     
-    -- LOGIC TRACER: CHỈ HIỆN KHI KHÁC TEAM (PvP)
+    -- LOGIC TRACER: CHỈ HIỆN KHI ĐỊCH BẬT PVP
     if tracerLine then
         if cfg.aimbot and cfg.tracer and tgt and tgt.Character then
             local tPart=tgt.Character:FindFirstChild(cfg.part) or hrp(tgt.Character)
             if tPart then
-                -- Kiểm tra PvP (Khác team)
-                local isPvp = true
-                if tgt.Team and lp.Team and tgt.Team == lp.Team then isPvp = false end
+                local isPvp = false
+                if tgt:GetAttribute("PvP") == true or (tgt.Character and tgt.Character:FindFirstChild("PvP")) then
+                    isPvp = true
+                elseif tgt.Team and lp.Team and tgt.Team ~= lp.Team then
+                    isPvp = true
+                end
 
                 local sp,onScreen=cam:WorldToViewportPoint(tPart.Position)
                 if onScreen and isPvp then
