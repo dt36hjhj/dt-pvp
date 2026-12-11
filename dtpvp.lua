@@ -18,7 +18,8 @@ local cfg={
     fovEnabled=true, fovRadius=150,
     tracer=true
 }
-local keys={aimbot=Enum.KeyCode.E, esp=Enum.KeyCode.F}
+-- Bỏ hotkey mặc định
+local keys={aimbot=nil, esp=nil}
 
 local function hum(c) return c and c:FindFirstChildOfClass("Humanoid") end
 local function hrp(c) return c and c:FindFirstChild("HumanoidRootPart") end
@@ -389,10 +390,15 @@ local function hkRow(par,lbl,keyName)
     local row=Instance.new("TextButton"); row.Size=UDim2.new(1,-4,0,32); row.BackgroundColor3=Color3.fromRGB(20,25,20); row.Text=""; row.AutoButtonColor=false; row.Parent=par
     Instance.new("UICorner",row).CornerRadius=UDim.new(0,8)
     local n=Instance.new("TextLabel"); n.Size=UDim2.new(1,-90,1,0); n.Position=UDim2.fromOffset(10,0); n.BackgroundTransparency=1; n.Text=lbl; n.TextColor3=Color3.fromRGB(200,230,200); n.TextXAlignment=Enum.TextXAlignment.Left; n.Font=Enum.Font.GothamBold; n.TextSize=11; n.Parent=row
-    local k=Instance.new("TextButton"); k.Size=UDim2.fromOffset(70,20); k.Position=UDim2.new(1,-80,0.5,-10); k.BackgroundColor3=Color3.fromRGB(40,80,50); k.Text=keys[keyName].Name; k.TextColor3=Color3.fromRGB(50,255,100); k.Font=Enum.Font.GothamBlack; k.TextSize=11; k.AutoButtonColor=false; k.Parent=row
+    
+    -- Sửa chỗ này: Hiển thị "Chưa đặt" nếu nil
+    local k=Instance.new("TextButton"); k.Size=UDim2.fromOffset(70,20); k.Position=UDim2.new(1,-80,0.5,-10); k.BackgroundColor3=Color3.fromRGB(40,80,50); 
+    k.Text = keys[keyName] and keys[keyName].Name or "Chưa đặt"
+    k.TextColor3=Color3.fromRGB(50,255,100); k.Font=Enum.Font.GothamBlack; k.TextSize=11; k.AutoButtonColor=false; k.Parent=row
     Instance.new("UICorner",k).CornerRadius=UDim.new(0,4)
+    
     k.MouseButton1Click:Connect(function()
-        k.Text="..."
+        k.Text="Bấm phím..."
         bindTarget=function(kc) keys[keyName]=kc; k.Text=kc.Name end
     end)
 end
@@ -416,8 +422,9 @@ hkRow(pageKey,"Bật/tắt ESP","esp")
 UIS.InputBegan:Connect(function(i,gp)
     if bindTarget then bindTarget(i.KeyCode); bindTarget=nil; return end
     if gp then return end
-    if i.KeyCode==keys.aimbot then cfg.aimbot=not cfg.aimbot end
-    if i.KeyCode==keys.esp then cfg.esp=not cfg.esp end
+    -- Check nil trước khi so sánh
+    if keys.aimbot and i.KeyCode==keys.aimbot then cfg.aimbot=not cfg.aimbot end
+    if keys.esp and i.KeyCode==keys.esp then cfg.esp=not cfg.esp end
 end)
 
 -- ===== ICON CHỮ <3 =====
