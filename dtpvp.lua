@@ -256,7 +256,7 @@ end
 local old=parent:FindFirstChild("dtpvp"); if old then old:Destroy() end
 local g=Instance.new("ScreenGui"); g.Name="dtpvp"; g.ResetOnSpawn=false; g.IgnoreGuiInset=true; g.ZIndexBehavior=Enum.ZIndexBehavior.Sibling; g.Parent=parent
 
--- Welcome Screen (Đã thêm lại)
+-- Welcome Screen
 local welcome=Instance.new("Frame")
 welcome.Size=UDim2.fromOffset(300,120); welcome.Position=UDim2.new(0.5,-150,0.5,-60)
 welcome.BackgroundColor3=Color3.fromRGB(25,15,35); welcome.BackgroundTransparency=1; welcome.Parent=g
@@ -476,36 +476,40 @@ task.spawn(function()
     end
 end)
 
--- ===== DRAG MENU CHUẨN (KÉO MỌI CHỖ TRÊN THANH HEADER) =====
+-- ===== DRAG MENU CHUẨN (XENO + DELTA) =====
 local dragging = false
-local dragStartMouse = nil
+local dragInput = nil
+local dragStart = nil
 local startPos = nil
 
-UIS.InputBegan:Connect(function(input)
+local function updateDrag(input)
+    local delta = input.Position - dragStart
+    f.Position = UDim2.new(startPos.X.Scale, startPos.X.Offset + delta.X, startPos.Y.Scale, startPos.Y.Offset + delta.Y)
+end
+
+header.InputBegan:Connect(function(input)
     if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
-        local mPos = UIS:GetMouseLocation()
-        local hAbs = header.AbsolutePosition
-        local hSize = header.AbsoluteSize
-        if mPos.X >= hAbs.X and mPos.X <= hAbs.X + hSize.X and
-           mPos.Y >= hAbs.Y and mPos.Y <= hAbs.Y + hSize.Y then
-            dragging = true
-            dragStartMouse = mPos
-            startPos = f.Position
-        end
+        dragging = true
+        dragStart = input.Position
+        startPos = f.Position
+        
+        input.Changed:Connect(function()
+            if input.UserInputState == Enum.UserInputState.End then
+                dragging = false
+            end
+        end)
     end
 end)
 
-UIS.InputEnded:Connect(function(input)
-    if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
-        dragging = false
+header.InputChanged:Connect(function(input)
+    if input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch then
+        dragInput = input
     end
 end)
 
-RS.RenderStepped:Connect(function()
-    if dragging and running then
-        local currentPos = UIS:GetMouseLocation()
-        local delta = currentPos - dragStartMouse
-        f.Position = UDim2.new(startPos.X.Scale, startPos.X.Offset + delta.X, startPos.Y.Scale, startPos.Y.Offset + delta.Y)
+UIS.InputChanged:Connect(function(input)
+    if input == dragInput and dragging then
+        updateDrag(input)
     end
 end)
 
