@@ -16,7 +16,11 @@ local cfg={
     noStun=true, ws=120, jp=180,
     esp=true, espDist=2000, espScale=1.6,
     fovEnabled=true, fovRadius=150,
-    tracer=true
+    tracer=true,
+    fruitEsp=true,
+    fastAttack=true,
+    autoFarm=false,
+    autoHaki=true
 }
 local keys={aimbot=nil, esp=nil}
 
@@ -113,26 +117,38 @@ pcall(function()
         return oldNewIdx(self,k,v)
     end)
 
+    -- FAST ATTACK (rewrite delay arg + FireServer hook)
     mt.__namecall=newcclosure(function(self,...)
         local method=getnamecallmethod()
-        if cfg.aimbot and tgt and tgt.Character and method=="FireServer" and typeof(self)=="Instance" and self:IsA("RemoteEvent") then
-            local tPart=tgt.Character:FindFirstChild(cfg.part) or hrp(tgt.Character)
-            local myRoot=hrp(lp.Character)
-            if tPart and myRoot then
-                local args={...}
-                local changed=false
+        if method=="FireServer" and typeof(self)=="Instance" and self:IsA("RemoteEvent") then
+            local args={...}
+            local rName=string.lower(self.Name)
+            if (rName:find("attack") or rName:find("m1") or rName:find("combat")) and cfg.fastAttack then
                 for i=1,#args do
-                    local a=args[i]; local at=typeof(a)
-                    if at=="Vector3" then
-                        if math.abs(a.Magnitude-1)>0.15 then args[i]=tPart.Position else args[i]=(tPart.Position-myRoot.Position).Unit end
-                        changed=true
-                    elseif at=="CFrame" then
-                        args[i]=CFrame.new(a.Position,tPart.Position)
-                        changed=true
-                    end
+                    local a=args[i]
+                    if type(a)=="number" and a>0 and a<2 then args[i]=0.01 end
                 end
-                if changed then return oldNamecall(self,table.unpack(args)) end
+                return oldNamecall(self,table.unpack(args))
             end
+            if cfg.aimbot and tgt and tgt.Character then
+                local tPart=tgt.Character:FindFirstChild(cfg.part) or hrp(tgt.Character)
+                local myRoot=hrp(lp.Character)
+                if tPart and myRoot then
+                    local changed=false
+                    for i=1,#args do
+                        local a=args[i]; local at=typeof(a)
+                        if at=="Vector3" then
+                            if math.abs(a.Magnitude-1)>0.15 then args[i]=tPart.Position else args[i]=(tPart.Position-myRoot.Position).Unit end
+                            changed=true
+                        elseif at=="CFrame" then
+                            args[i]=CFrame.new(a.Position,tPart.Position)
+                            changed=true
+                        end
+                    end
+                    if changed then return oldNamecall(self,table.unpack(args)) end
+                end
+            end
+            return oldNamecall(self,table.unpack(args))
         end
         return oldNamecall(self,...)
     end)
@@ -169,8 +185,56 @@ RS.RenderStepped:Connect(function()
     end
 end)
 
+-- AUTO HAKI
+task.spawn(function()
+    while running and task.wait(.5) do
+        if cfg.autoHaki and lp.Character then
+            pcall(function()
+                local buso = lp.Backpack:FindFirstChild("Buso Haki")
+                local ken = lp.Backpack:FindFirstChild("Ken Haki")
+                if buso then hum(lp.Character):EquipTool(buso) end
+                if ken then hum(lp.Character):EquipTool(ken) end
+            end)
+        end
+    end
+end)
+
+-- AUTO FARM (Đánh NPC gần nhất)
+task.spawn(function()
+    while running and task.wait(.15) do
+        if cfg.autoFarm and lp.Character then
+            local myRoot = hrp(lp.Character)
+            if myRoot then
+                local nearest, nd = nil, 20
+                for _, v in ipairs(workspace:GetDescendants()) do
+                    if v:IsA("Model") and v:FindFirstChildOfClass("Humanoid") and not P:GetPlayerFromCharacter(v) then
+                        local h = v:FindFirstChildOfClass("Humanoid")
+                        if h.Health > 0 and v:FindFirstChild("HumanoidRootPart") then
+                            local d = (v.HumanoidRootPart.Position - myRoot.Position).Magnitude
+                            if d < nd then nd = d; nearest = v end
+                        end
+                    end
+                end
+                if nearest then
+                    local tool = lp.Character:FindFirstChildOfClass("Tool")
+                    if tool then
+                        tool:Activate()
+                        pcall(function()
+                            local remote = game:GetService("ReplicatedStorage"):FindFirstChild("Remotes")
+                            if remote and remote:FindFirstChild("CommF_") then
+                                remote.CommF_:InvokeServer("attack", nearest.Humanoid)
+                            end
+                        end)
+                    end
+                end
+            end
+        end
+    end
+end)
+
 local useDrawing=(typeof(Drawing)=="table")
 local espData={}
+local fruitESPs={}
 local fovCircle=nil
 local tracerLine=nil
 
@@ -242,6 +306,30 @@ RS.RenderStepped:Connect(function()
             end
         else tracerLine.Visible=false end
     end
+    -- FRUIT ESP
+    if useDrawing then
+        for _, obj in ipairs(workspace:GetChildren()) do
+            local isFruit = false
+            if obj.Name == "Fruit" or (obj:IsA("Tool") and (obj.Name:find("Fruit") or obj.Name:find("Fruit"))) then isFruit = true end
+            if isFruit then
+                if not fruitESPs[obj] then
+                    fruitESPs[obj] = Drawing.new("Text")
+                    fruitESPs[obj].Center = true
+                    fruitESPs[obj].Outline = true
+                    fruitESPs[obj].Size = 14
+                    fruitESPs[obj].Color = Color3.fromRGB(255, 200, 50)
+                end
+                local sp, onScreen = cam:WorldToViewportPoint(obj:GetPivot().Position)
+                if onScreen and cfg.fruitEsp then
+                    fruitESPs[obj].Visible = true
+                    fruitESPs[obj].Text = "[FRUIT] "..obj.Name
+                    fruitESPs[obj].Position = Vector2.new(sp.X, sp.Y)
+                else
+                    fruitESPs[obj].Visible = false
+                end
+            end
+        end
+    end
 end)
 
 -- ===== UI =====
@@ -256,7 +344,7 @@ end
 local old=parent:FindFirstChild("dtpvp"); if old then old:Destroy() end
 local g=Instance.new("ScreenGui"); g.Name="dtpvp"; g.ResetOnSpawn=false; g.IgnoreGuiInset=true; g.ZIndexBehavior=Enum.ZIndexBehavior.Sibling; g.Parent=parent
 
--- Welcome Screen
+-- Welcome
 local welcome=Instance.new("Frame")
 welcome.Size=UDim2.fromOffset(300,120); welcome.Position=UDim2.new(0.5,-150,0.5,-60)
 welcome.BackgroundColor3=Color3.fromRGB(25,15,35); welcome.BackgroundTransparency=1; welcome.Parent=g
@@ -286,7 +374,7 @@ task.delay(3, function()
     task.wait(0.5); welcome:Destroy()
 end)
 
-local f=Instance.new("Frame"); f.Size=UDim2.fromOffset(400,430); f.Position=UDim2.new(0,40,0,60); f.BackgroundColor3=Color3.fromRGB(20,15,30); f.Parent=g
+local f=Instance.new("Frame"); f.Size=UDim2.fromOffset(400,490); f.Position=UDim2.new(0,40,0,40); f.BackgroundColor3=Color3.fromRGB(20,15,30); f.Parent=g
 f.Active = true
 Instance.new("UICorner",f).CornerRadius=UDim.new(0,16)
 local st=Instance.new("UIStroke"); st.Color=Color3.fromRGB(255,120,200); st.Thickness=1.5; st.Transparency=.2; st.Parent=f
@@ -326,7 +414,7 @@ mBtn.MouseButton1Click:Connect(function()
     tabBar.Visible=not minimized
     for _,p in pairs(pages)do p.Visible=false end
     if not minimized and pages[currentTab] then pages[currentTab].Visible=true end
-    Tween:Create(f,TweenInfo.new(.2,Enum.EasingStyle.Quad),{Size=minimized and UDim2.fromOffset(400,50) or UDim2.fromOffset(400,430)}):Play()
+    Tween:Create(f,TweenInfo.new(.2,Enum.EasingStyle.Quad),{Size=minimized and UDim2.fromOffset(400,50) or UDim2.fromOffset(400,490)}):Play()
 end)
 
 local function makeTab(name,order,idx)
@@ -347,8 +435,9 @@ local function makeTab(name,order,idx)
 end
 
 local pageMain=makeTab("Chính",1,1)
-local pageMove=makeTab("Di chuyển",2,2)
-local pageKey=makeTab("Phím tắt",3,3)
+local pageFarm=makeTab("Farm",2,2)
+local pageMove=makeTab("Di chuyển",3,3)
+local pageKey=makeTab("Phím tắt",4,4)
 pages[1].Visible=true
 tabs[1].BackgroundColor3=Color3.fromRGB(255,120,200)
 tabs[1].TextColor3=Color3.fromRGB(255,255,255)
@@ -425,6 +514,12 @@ section(pageMain,"TÙY CHỈNH KHOẢNG CÁCH")
 slider(pageMain,"Kích Thước FOV",50,500,cfg.fovRadius,function(x)cfg.fovRadius=x end)
 slider(pageMain,"Khoảng Cách Aim",100,2000,cfg.range,function(x)cfg.range=x end)
 slider(pageMain,"Khoảng Cách ESP",100,5000,cfg.espDist,function(x)cfg.espDist=x end)
+
+section(pageFarm,"FARM & TỰ ĐỘNG")
+tog(pageFarm,"Fast Attack (Đánh Nhanh)",true,function(x)cfg.fastAttack=x end)
+tog(pageFarm,"Auto Farm (Cày Quái)",false,function(x)cfg.autoFarm=x end)
+tog(pageFarm,"Auto Haki (Tự Bật)",true,function(x)cfg.autoHaki=x end)
+tog(pageFarm,"Fruit ESP (Xem Trái)",true,function(x)cfg.fruitEsp=x end)
 
 section(pageMove,"DI CHUYỂN")
 slider(pageMove,"Tốc Độ Chạy",16,300,cfg.ws,function(x)cfg.ws=x end)
