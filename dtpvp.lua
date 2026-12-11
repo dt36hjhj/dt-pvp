@@ -23,52 +23,6 @@ local keys={aimbot=nil, esp=nil}
 local function hum(c) return c and c:FindFirstChildOfClass("Humanoid") end
 local function hrp(c) return c and c:FindFirstChild("HumanoidRootPart") end
 
--- FIX LAG (SIÊU AN TOÀN)
-local isLowGfx = false
-local lighting = game:GetService("Lighting")
-local gfxCache = {}
-
-local function applyLowGFX(state)
-    isLowGfx = state
-    if state then
-        if not gfxCache.saved then
-            gfxCache.saved = true
-            gfxCache.shadows = lighting.GlobalShadows
-            gfxCache.brightness = lighting.Brightness
-            gfxCache.fogEnd = lighting.FogEnd
-            gfxCache.envDiff = lighting.EnvironmentDiffuseScale
-            gfxCache.envSpec = lighting.EnvironmentSpecularScale
-            gfxCache.postfx = {}
-            
-            lighting.GlobalShadows = false
-            lighting.Brightness = 0
-            lighting.FogEnd = 100000
-            lighting.EnvironmentDiffuseScale = 0
-            lighting.EnvironmentSpecularScale = 0
-            
-            for _,v in pairs(lighting:GetChildren()) do
-                if v:IsA("PostEffect") or v:IsA("Atmosphere") then
-                    gfxCache.postfx[v] = v.Enabled
-                    v.Enabled = false
-                end
-            end
-        end
-    else
-        if gfxCache.saved then
-            gfxCache.saved = false
-            lighting.GlobalShadows = gfxCache.shadows
-            lighting.Brightness = gfxCache.brightness
-            lighting.FogEnd = gfxCache.fogEnd
-            lighting.EnvironmentDiffuseScale = gfxCache.envDiff
-            lighting.EnvironmentSpecularScale = gfxCache.envSpec
-            for v, enabled in pairs(gfxCache.postfx) do
-                if v and v.Parent then v.Enabled = enabled end
-            end
-            gfxCache = {}
-        end
-    end
-end
-
 -- AIM / ESP LOGIC
 local tgt=nil
 local function pick()
@@ -186,7 +140,7 @@ pcall(function()
 end)
 
 task.spawn(function()
-    while running and task.wait(.05) do -- Tăng lên 0.05 để nhẹ máy
+    while running and task.wait(.03) do
         if cfg.aimbot then tgt=pick() else tgt=nil end
     end
 end)
@@ -290,7 +244,7 @@ RS.RenderStepped:Connect(function()
     end
 end)
 
--- ===== UI (CUSTOM XỊN) =====
+-- ===== UI =====
 local parent
 if gethui then
     parent = gethui()
@@ -302,7 +256,7 @@ end
 local old=parent:FindFirstChild("dtpvp"); if old then old:Destroy() end
 local g=Instance.new("ScreenGui"); g.Name="dtpvp"; g.ResetOnSpawn=false; g.IgnoreGuiInset=true; g.ZIndexBehavior=Enum.ZIndexBehavior.Sibling; g.Parent=parent
 
-local f=Instance.new("Frame"); f.Size=UDim2.fromOffset(400,460); f.Position=UDim2.new(0,40,0,60); f.BackgroundColor3=Color3.fromRGB(20,15,30); f.Parent=g
+local f=Instance.new("Frame"); f.Size=UDim2.fromOffset(400,430); f.Position=UDim2.new(0,40,0,60); f.BackgroundColor3=Color3.fromRGB(20,15,30); f.Parent=g
 f.Active = true
 Instance.new("UICorner",f).CornerRadius=UDim.new(0,16)
 local st=Instance.new("UIStroke"); st.Color=Color3.fromRGB(255,120,200); st.Thickness=1.5; st.Transparency=.2; st.Parent=f
@@ -320,7 +274,6 @@ local ts=Instance.new("UIStroke"); ts.Color=Color3.fromRGB(100,20,60); ts.Thickn
 local xBtn=Instance.new("TextButton"); xBtn.Size=UDim2.fromOffset(24,24); xBtn.Position=UDim2.new(1,-32,0.5,-12); xBtn.BackgroundColor3=Color3.fromRGB(255,60,100); xBtn.Text="X"; xBtn.TextColor3=Color3.fromRGB(255,255,255); xBtn.Font=Enum.Font.GothamBold; xBtn.TextSize=14; xBtn.Parent=header
 Instance.new("UICorner",xBtn).CornerRadius=UDim.new(0,6)
 xBtn.MouseButton1Click:Connect(function() 
-    if isLowGfx then applyLowGFX(false) end
     for plr in pairs(espData) do remESP(plr) end
     if fovCircle then fovCircle:Remove() end
     if tracerLine then tracerLine:Remove() end
@@ -343,7 +296,7 @@ mBtn.MouseButton1Click:Connect(function()
     tabBar.Visible=not minimized
     for _,p in pairs(pages)do p.Visible=false end
     if not minimized and pages[currentTab] then pages[currentTab].Visible=true end
-    Tween:Create(f,TweenInfo.new(.2,Enum.EasingStyle.Quad),{Size=minimized and UDim2.fromOffset(400,50) or UDim2.fromOffset(400,460)}):Play()
+    Tween:Create(f,TweenInfo.new(.2,Enum.EasingStyle.Quad),{Size=minimized and UDim2.fromOffset(400,50) or UDim2.fromOffset(400,430)}):Play()
 end)
 
 local function makeTab(name,order,idx)
@@ -366,7 +319,6 @@ end
 local pageMain=makeTab("Chính",1,1)
 local pageMove=makeTab("Di chuyển",2,2)
 local pageKey=makeTab("Phím tắt",3,3)
-local pageGfx=makeTab("Đồ họa",4,4)
 pages[1].Visible=true
 tabs[1].BackgroundColor3=Color3.fromRGB(255,120,200)
 tabs[1].TextColor3=Color3.fromRGB(255,255,255)
@@ -452,11 +404,6 @@ section(pageKey,"PHÍM TẮT")
 hkRow(pageKey,"Bật/Tắt Aim","aimbot")
 hkRow(pageKey,"Bật/Tắt ESP","esp")
 
-section(pageGfx,"TỐI ƯU HÓA ĐỒ HỌA")
-tog(pageGfx,"Fix Lag Cơ Bản (Mượt Hơn)",false,function(x)
-    applyLowGFX(x)
-end)
-
 UIS.InputBegan:Connect(function(i,gp)
     if bindTarget then bindTarget(i.KeyCode); bindTarget=nil; return end
     if gp then return end
@@ -499,7 +446,7 @@ task.spawn(function()
     end
 end)
 
--- ===== DRAG MENU CHUẨN (LÁCH DELTA CRASH) =====
+-- ===== DRAG MENU (CHUẨN DELTA) =====
 local dragging = false
 local dragStartMouse = nil
 local startPos = nil
