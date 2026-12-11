@@ -256,6 +256,36 @@ end
 local old=parent:FindFirstChild("dtpvp"); if old then old:Destroy() end
 local g=Instance.new("ScreenGui"); g.Name="dtpvp"; g.ResetOnSpawn=false; g.IgnoreGuiInset=true; g.ZIndexBehavior=Enum.ZIndexBehavior.Sibling; g.Parent=parent
 
+-- Welcome Screen (Đã thêm lại)
+local welcome=Instance.new("Frame")
+welcome.Size=UDim2.fromOffset(300,120); welcome.Position=UDim2.new(0.5,-150,0.5,-60)
+welcome.BackgroundColor3=Color3.fromRGB(25,15,35); welcome.BackgroundTransparency=1; welcome.Parent=g
+Instance.new("UICorner",welcome).CornerRadius=UDim.new(0,16)
+local wStr=Instance.new("UIStroke",welcome); wStr.Color=Color3.fromRGB(255,120,200); wStr.Transparency=1
+
+local wTitle=Instance.new("TextLabel"); wTitle.Size=UDim2.new(1,0,0,40); wTitle.Position=UDim2.fromOffset(0,20); wTitle.BackgroundTransparency=1
+wTitle.Text="DT PVP"; wTitle.TextColor3=Color3.fromRGB(255,120,200); wTitle.Font=Enum.Font.FredokaOne; wTitle.TextSize=36; wTitle.TextTransparency=1; wTitle.Parent=welcome
+
+local wSub=Instance.new("TextLabel"); wSub.Size=UDim2.new(1,0,0,20); wSub.Position=UDim2.fromOffset(0,60); wSub.BackgroundTransparency=1
+wSub.Text="Chào bạn đã đến với DT PVP!"; wSub.TextColor3=Color3.fromRGB(255,255,255); wSub.Font=Enum.Font.GothamBold; wSub.TextSize=14; wSub.TextTransparency=1; wSub.Parent=welcome
+
+local wSub2=Instance.new("TextLabel"); wSub2.Size=UDim2.new(1,0,0,20); wSub2.Position=UDim2.fromOffset(0,85); wSub2.BackgroundTransparency=1
+wSub2.Text="Cảm ơn bạn đã sử dụng <3"; wSub2.TextColor3=Color3.fromRGB(200,180,255); wSub2.Font=Enum.Font.Gotham; wSub2.TextSize=12; wSub2.TextTransparency=1; wSub2.Parent=welcome
+
+Tween:Create(welcome,TweenInfo.new(0.5),{BackgroundTransparency=0.1}):Play()
+Tween:Create(wStr,TweenInfo.new(0.5),{Transparency=0.2}):Play()
+Tween:Create(wTitle,TweenInfo.new(0.5),{TextTransparency=0}):Play()
+Tween:Create(wSub,TweenInfo.new(0.5),{TextTransparency=0}):Play()
+Tween:Create(wSub2,TweenInfo.new(0.5),{TextTransparency=0}):Play()
+task.delay(3, function()
+    Tween:Create(welcome,TweenInfo.new(0.5),{BackgroundTransparency=1}):Play()
+    Tween:Create(wStr,TweenInfo.new(0.5),{Transparency=1}):Play()
+    Tween:Create(wTitle,TweenInfo.new(0.5),{TextTransparency=1}):Play()
+    Tween:Create(wSub,TweenInfo.new(0.5),{TextTransparency=1}):Play()
+    Tween:Create(wSub2,TweenInfo.new(0.5),{TextTransparency=1}):Play()
+    task.wait(0.5); welcome:Destroy()
+end)
+
 local f=Instance.new("Frame"); f.Size=UDim2.fromOffset(400,430); f.Position=UDim2.new(0,40,0,60); f.BackgroundColor3=Color3.fromRGB(20,15,30); f.Parent=g
 f.Active = true
 Instance.new("UICorner",f).CornerRadius=UDim.new(0,16)
@@ -446,7 +476,7 @@ task.spawn(function()
     end
 end)
 
--- ===== DRAG MENU (CHUẨN DELTA) =====
+-- ===== DRAG MENU CHUẨN (KÉO MỌI CHỖ TRÊN THANH HEADER) =====
 local dragging = false
 local dragStartMouse = nil
 local startPos = nil
