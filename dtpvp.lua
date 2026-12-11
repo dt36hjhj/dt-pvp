@@ -23,7 +23,7 @@ local keys={aimbot=nil, esp=nil}
 local function hum(c) return c and c:FindFirstChildOfClass("Humanoid") end
 local function hrp(c) return c and c:FindFirstChild("HumanoidRootPart") end
 
--- FIX LAG CƠ BẢN (KHÔNG QUÉT MAP)
+-- FIX LAG
 local isLowGfx = false
 local lighting = game:GetService("Lighting")
 local oldShadows = lighting.GlobalShadows
@@ -265,233 +265,274 @@ RS.RenderStepped:Connect(function()
     end
 end)
 
--- UI
-pcall(function()
-    local parent=pcall(function()return game:GetService("CoreGui")end)and game:GetService("CoreGui")or lp:WaitForChild("PlayerGui")
-    local old=parent:FindFirstChild("dtpvp"); if old then old:Destroy() end
-    local g=Instance.new("ScreenGui"); g.Name="dtpvp"; g.ResetOnSpawn=false; g.IgnoreGuiInset=true; g.ZIndexBehavior=Enum.ZIndexBehavior.Sibling; g.Parent=parent
+-- ===== UI =====
+local parent
+if gethui then
+    parent = gethui()
+else
+    pcall(function() parent = game:GetService("CoreGui") end)
+    if not parent then parent = lp:WaitForChild("PlayerGui") end
+end
 
-    local f=Instance.new("Frame"); f.Size=UDim2.fromOffset(400,430); f.Position=UDim2.new(0,40,0,60); f.BackgroundColor3=Color3.fromRGB(20,15,30); f.Parent=g
-    f.Active = true
-    Instance.new("UICorner",f).CornerRadius=UDim.new(0,16)
-    local st=Instance.new("UIStroke"); st.Color=Color3.fromRGB(255,120,200); st.Thickness=1.5; st.Transparency=.2; st.Parent=f
+local old=parent:FindFirstChild("dtpvp"); if old then old:Destroy() end
+local g=Instance.new("ScreenGui"); g.Name="dtpvp"; g.ResetOnSpawn=false; g.IgnoreGuiInset=true; g.ZIndexBehavior=Enum.ZIndexBehavior.Sibling; g.Parent=parent
 
-    local header=Instance.new("Frame"); header.Size=UDim2.new(1,0,0,50); header.BackgroundColor3=Color3.fromRGB(35,25,55); header.Parent=f
-    header.Active = true
-    Instance.new("UICorner",header).CornerRadius=UDim.new(0,16)
-    local fixh=Instance.new("Frame"); fixh.Size=UDim2.new(1,0,0,16); fixh.Position=UDim2.new(0,0,1,-16); fixh.BackgroundColor3=Color3.fromRGB(35,25,55); fixh.Parent=header
-    local grad=Instance.new("UIGradient"); grad.Color=ColorSequence.new({ColorSequenceKeypoint.new(0,Color3.fromRGB(255,120,200)),ColorSequenceKeypoint.new(1,Color3.fromRGB(160,100,255))}); grad.Rotation=25; grad.Parent=header
+-- Welcome Screen
+local welcome=Instance.new("Frame")
+welcome.Size=UDim2.fromOffset(300,120); welcome.Position=UDim2.new(0.5,-150,0.5,-60)
+welcome.BackgroundColor3=Color3.fromRGB(25,15,35); welcome.BackgroundTransparency=1; welcome.Parent=g
+Instance.new("UICorner",welcome).CornerRadius=UDim.new(0,16)
+local wStr=Instance.new("UIStroke",welcome); wStr.Color=Color3.fromRGB(255,120,200); wStr.Transparency=1
 
-    local title=Instance.new("TextLabel"); title.Size=UDim2.new(1,-100,1,0); title.Position=UDim2.fromOffset(16,0); title.BackgroundTransparency=1; title.Text="DT PVP"; title.TextColor3=Color3.fromRGB(255,255,255); title.Font=Enum.Font.Sniglet; title.TextSize=28; title.TextXAlignment=Enum.TextXAlignment.Left; title.Parent=header
-    local ts=Instance.new("UIStroke"); ts.Color=Color3.fromRGB(100,20,60); ts.Thickness=1.5; ts.Transparency=.3; ts.Parent=title
+local wTitle=Instance.new("TextLabel"); wTitle.Size=UDim2.new(1,0,0,40); wTitle.Position=UDim2.fromOffset(0,20); wTitle.BackgroundTransparency=1
+wTitle.Text="DT PVP"; wTitle.TextColor3=Color3.fromRGB(255,120,200); wTitle.Font=Enum.Font.FredokaOne; wTitle.TextSize=36; wTitle.TextTransparency=1; wTitle.Parent=welcome
 
-    local xBtn=Instance.new("TextButton"); xBtn.Size=UDim2.fromOffset(24,24); xBtn.Position=UDim2.new(1,-32,0.5,-12); xBtn.BackgroundColor3=Color3.fromRGB(255,60,100); xBtn.Text="X"; xBtn.TextColor3=Color3.fromRGB(255,255,255); xBtn.Font=Enum.Font.GothamBold; xBtn.TextSize=14; xBtn.Parent=header
-    Instance.new("UICorner",xBtn).CornerRadius=UDim.new(0,6)
-    xBtn.MouseButton1Click:Connect(function() 
-        if isLowGfx then applyLowGFX(false) end
-        for plr in pairs(espData) do remESP(plr) end
-        if fovCircle then fovCircle:Remove() end
-        if tracerLine then tracerLine:Remove() end
-        running=false; g:Destroy() 
+local wSub=Instance.new("TextLabel"); wSub.Size=UDim2.new(1,0,0,20); wSub.Position=UDim2.fromOffset(0,60); wSub.BackgroundTransparency=1
+wSub.Text="Chào bạn đã đến với DT PVP!"; wSub.TextColor3=Color3.fromRGB(255,255,255); wSub.Font=Enum.Font.GothamBold; wSub.TextSize=14; wSub.TextTransparency=1; wSub.Parent=welcome
+
+local wSub2=Instance.new("TextLabel"); wSub2.Size=UDim2.new(1,0,0,20); wSub2.Position=UDim2.fromOffset(0,85); wSub2.BackgroundTransparency=1
+wSub2.Text="Cảm ơn bạn đã sử dụng <3"; wSub2.TextColor3=Color3.fromRGB(200,180,255); wSub2.Font=Enum.Font.Gotham; wSub2.TextSize=12; wSub2.TextTransparency=1; wSub2.Parent=welcome
+
+Tween:Create(welcome,TweenInfo.new(0.5),{BackgroundTransparency=0.1}):Play()
+Tween:Create(wStr,TweenInfo.new(0.5),{Transparency=0.2}):Play()
+Tween:Create(wTitle,TweenInfo.new(0.5),{TextTransparency=0}):Play()
+Tween:Create(wSub,TweenInfo.new(0.5),{TextTransparency=0}):Play()
+Tween:Create(wSub2,TweenInfo.new(0.5),{TextTransparency=0}):Play()
+task.delay(3, function()
+    Tween:Create(welcome,TweenInfo.new(0.5),{BackgroundTransparency=1}):Play()
+    Tween:Create(wStr,TweenInfo.new(0.5),{Transparency=1}):Play()
+    Tween:Create(wTitle,TweenInfo.new(0.5),{TextTransparency=1}):Play()
+    Tween:Create(wSub,TweenInfo.new(0.5),{TextTransparency=1}):Play()
+    Tween:Create(wSub2,TweenInfo.new(0.5),{TextTransparency=1}):Play()
+    task.wait(0.5); welcome:Destroy()
+end)
+
+local f=Instance.new("Frame"); f.Size=UDim2.fromOffset(400,460); f.Position=UDim2.new(0,40,0,60); f.BackgroundColor3=Color3.fromRGB(20,15,30); f.Parent=g
+f.Active = true
+Instance.new("UICorner",f).CornerRadius=UDim.new(0,16)
+local st=Instance.new("UIStroke"); st.Color=Color3.fromRGB(255,120,200); st.Thickness=1.5; st.Transparency=.2; st.Parent=f
+
+local header=Instance.new("Frame"); header.Size=UDim2.new(1,0,0,50); header.BackgroundColor3=Color3.fromRGB(35,25,55); header.Parent=f
+header.Active = true
+Instance.new("UICorner",header).CornerRadius=UDim.new(0,16)
+local fixh=Instance.new("Frame"); fixh.Size=UDim2.new(1,0,0,16); fixh.Position=UDim2.new(0,0,1,-16); fixh.BackgroundColor3=Color3.fromRGB(35,25,55); fixh.Parent=header
+local grad=Instance.new("UIGradient"); grad.Color=ColorSequence.new({ColorSequenceKeypoint.new(0,Color3.fromRGB(255,120,200)),ColorSequenceKeypoint.new(1,Color3.fromRGB(160,100,255))}); grad.Rotation=25; grad.Parent=header
+
+local title=Instance.new("TextLabel"); title.Size=UDim2.new(1,-100,1,0); title.Position=UDim2.fromOffset(16,0); title.BackgroundTransparency=1; title.Text="DT PVP"; title.TextColor3=Color3.fromRGB(255,255,255); title.Font=Enum.Font.FredokaOne; title.TextSize=28; title.TextXAlignment=Enum.TextXAlignment.Left; title.Parent=header
+local ts=Instance.new("UIStroke"); ts.Color=Color3.fromRGB(100,20,60); ts.Thickness=1.5; ts.Transparency=.3; ts.Parent=title
+
+local xBtn=Instance.new("TextButton"); xBtn.Size=UDim2.fromOffset(24,24); xBtn.Position=UDim2.new(1,-32,0.5,-12); xBtn.BackgroundColor3=Color3.fromRGB(255,60,100); xBtn.Text="X"; xBtn.TextColor3=Color3.fromRGB(255,255,255); xBtn.Font=Enum.Font.GothamBold; xBtn.TextSize=14; xBtn.Parent=header
+Instance.new("UICorner",xBtn).CornerRadius=UDim.new(0,6)
+xBtn.MouseButton1Click:Connect(function() 
+    if isLowGfx then applyLowGFX(false) end
+    for plr in pairs(espData) do remESP(plr) end
+    if fovCircle then fovCircle:Remove() end
+    if tracerLine then tracerLine:Remove() end
+    running=false; g:Destroy() 
+end)
+
+local mBtn=Instance.new("TextButton"); mBtn.Size=UDim2.fromOffset(24,24); mBtn.Position=UDim2.new(1,-62,0.5,-12); mBtn.BackgroundColor3=Color3.fromRGB(80,60,120); mBtn.Text="-"; mBtn.TextColor3=Color3.fromRGB(255,255,255); mBtn.Font=Enum.Font.GothamBold; mBtn.TextSize=20; mBtn.Parent=header
+Instance.new("UICorner",mBtn).CornerRadius=UDim.new(0,6)
+
+local tabBar=Instance.new("Frame"); tabBar.Size=UDim2.new(1,-20,0,32); tabBar.Position=UDim2.fromOffset(10,60); tabBar.BackgroundColor3=Color3.fromRGB(30,20,45); tabBar.Parent=f
+Instance.new("UICorner",tabBar).CornerRadius=UDim.new(0,8)
+local tabL=Instance.new("UIListLayout"); tabL.FillDirection=Enum.FillDirection.Horizontal; tabL.Padding=UDim.new(0,3); tabL.Parent=tabBar
+local tabPad=Instance.new("UIPadding"); tabPad.PaddingLeft=UDim.new(0,6); tabPad.PaddingTop=UDim.new(0,4); tabPad.PaddingBottom=UDim.new(0,4); tabPad.Parent=tabBar
+
+local tabs={} local pages={} local currentTab=1
+
+local minimized=false
+mBtn.MouseButton1Click:Connect(function()
+    minimized=not minimized
+    tabBar.Visible=not minimized
+    for _,p in pairs(pages)do p.Visible=false end
+    if not minimized and pages[currentTab] then pages[currentTab].Visible=true end
+    Tween:Create(f,TweenInfo.new(.2,Enum.EasingStyle.Quad),{Size=minimized and UDim2.fromOffset(400,50) or UDim2.fromOffset(400,460)}):Play()
+end)
+
+local function makeTab(name,order,idx)
+    local btn=Instance.new("TextButton"); btn.Size=UDim2.fromOffset(72,24); btn.BackgroundColor3=Color3.fromRGB(45,35,65); btn.Text=name; btn.TextColor3=Color3.fromRGB(200,180,220); btn.Font=Enum.Font.GothamBold; btn.TextSize=11; btn.LayoutOrder=order; btn.AutoButtonColor=false; btn.Parent=tabBar
+    Instance.new("UICorner",btn).CornerRadius=UDim.new(0,6)
+    local page=Instance.new("ScrollingFrame"); page.Size=UDim2.new(1,-20,1,-110); page.Position=UDim2.fromOffset(10,100); page.BackgroundTransparency=1; page.ScrollBarThickness=2; page.ScrollBarImageColor3=Color3.fromRGB(255,120,200); page.Visible=false; page.Parent=f
+    local pl=Instance.new("UIListLayout"); pl.Padding=UDim.new(0,6); pl.Parent=page
+    tabs[idx]=btn; pages[idx]=page
+    btn.MouseButton1Click:Connect(function()
+        if minimized then return end
+        currentTab=idx
+        for i,b in ipairs(tabs)do
+            if i==idx then b.BackgroundColor3=Color3.fromRGB(255,120,200); b.TextColor3=Color3.fromRGB(255,255,255); pages[i].Visible=true
+            else b.BackgroundColor3=Color3.fromRGB(45,35,65); b.TextColor3=Color3.fromRGB(200,180,220); pages[i].Visible=false end
+        end
     end)
+    return page
+end
 
-    local mBtn=Instance.new("TextButton"); mBtn.Size=UDim2.fromOffset(24,24); mBtn.Position=UDim2.new(1,-62,0.5,-12); mBtn.BackgroundColor3=Color3.fromRGB(80,60,120); mBtn.Text="-"; mBtn.TextColor3=Color3.fromRGB(255,255,255); mBtn.Font=Enum.Font.GothamBold; mBtn.TextSize=20; mBtn.Parent=header
-    Instance.new("UICorner",mBtn).CornerRadius=UDim.new(0,6)
+local pageMain=makeTab("Chính",1,1)
+local pageMove=makeTab("Di chuyển",2,2)
+local pageKey=makeTab("Phím tắt",3,3)
+local pageGfx=makeTab("Đồ họa",4,4)
+pages[1].Visible=true
+tabs[1].BackgroundColor3=Color3.fromRGB(255,120,200)
+tabs[1].TextColor3=Color3.fromRGB(255,255,255)
 
-    local tabBar=Instance.new("Frame"); tabBar.Size=UDim2.new(1,-20,0,32); tabBar.Position=UDim2.fromOffset(10,60); tabBar.BackgroundColor3=Color3.fromRGB(30,20,45); tabBar.Parent=f
-    Instance.new("UICorner",tabBar).CornerRadius=UDim.new(0,8)
-    local tabL=Instance.new("UIListLayout"); tabL.FillDirection=Enum.FillDirection.Horizontal; tabL.Padding=UDim.new(0,3); tabL.Parent=tabBar
-    local tabPad=Instance.new("UIPadding"); tabPad.PaddingLeft=UDim.new(0,6); tabPad.PaddingTop=UDim.new(0,4); tabPad.PaddingBottom=UDim.new(0,4); tabPad.Parent=tabBar
+local function section(par,label)
+    local lbl=Instance.new("TextLabel"); lbl.Size=UDim2.new(1,0,0,16); lbl.BackgroundTransparency=1; lbl.Text=label; lbl.TextColor3=Color3.fromRGB(255,160,220); lbl.Font=Enum.Font.GothamBlack; lbl.TextSize=11; lbl.TextXAlignment=Enum.TextXAlignment.Left; lbl.Parent=par
+    local pad=Instance.new("UIPadding"); pad.PaddingLeft=UDim.new(0,4); pad.Parent=lbl
+end
 
-    local minimized=false
-    mBtn.MouseButton1Click:Connect(function()
-        minimized=not minimized
-        tabBar.Visible=not minimized
-        for _,p in pairs(pages)do p.Visible=false end
-        if not minimized and pages[currentTab] then pages[currentTab].Visible=true end
-        Tween:Create(f,TweenInfo.new(.2,Enum.EasingStyle.Quad),{Size=minimized and UDim2.fromOffset(400,50) or UDim2.fromOffset(400,430)}):Play()
+local function tog(par,lbl,init,cb)
+    local row=Instance.new("TextButton"); row.Size=UDim2.new(1,-4,0,32); row.BackgroundColor3=Color3.fromRGB(30,20,45); row.Text=""; row.AutoButtonColor=false; row.Parent=par
+    Instance.new("UICorner",row).CornerRadius=UDim.new(0,8)
+    local l2=Instance.new("TextLabel"); l2.Size=UDim2.new(1,-50,1,0); l2.Position=UDim2.fromOffset(10,0); l2.BackgroundTransparency=1; l2.Text=lbl; l2.TextColor3=Color3.fromRGB(240,230,255); l2.TextXAlignment=Enum.TextXAlignment.Left; l2.Font=Enum.Font.GothamBold; l2.TextSize=13; l2.Parent=row
+    local s=init
+    local sw=Instance.new("Frame"); sw.Size=UDim2.fromOffset(36,18); sw.Position=UDim2.new(1,-44,0.5,-9); sw.BackgroundColor3=s and Color3.fromRGB(255,120,200) or Color3.fromRGB(50,40,70); sw.Parent=row
+    Instance.new("UICorner",sw).CornerRadius=UDim.new(1,0)
+    local kn=Instance.new("Frame"); kn.Size=UDim2.fromOffset(14,14); kn.Position=s and UDim2.new(1,-16,0.5,-7) or UDim2.new(0,2,0.5,-7); kn.BackgroundColor3=Color3.fromRGB(255,255,255); kn.Parent=sw
+    Instance.new("UICorner",kn).CornerRadius=UDim.new(1,0)
+    row.MouseButton1Click:Connect(function()
+        s=not s; sw.BackgroundColor3=s and Color3.fromRGB(255,120,200) or Color3.fromRGB(50,40,70)
+        Tween:Create(kn,TweenInfo.new(.15),{Position=s and UDim2.new(1,-16,0.5,-7) or UDim2.new(0,2,0.5,-7)}):Play()
+        if cb then pcall(cb,s) end
     end)
+end
 
-    local tabs={} local pages={} local currentTab=1
-    local function makeTab(name,order,idx)
-        local btn=Instance.new("TextButton"); btn.Size=UDim2.fromOffset(72,24); btn.BackgroundColor3=Color3.fromRGB(45,35,65); btn.Text=name; btn.TextColor3=Color3.fromRGB(200,180,220); btn.Font=Enum.Font.GothamBold; btn.TextSize=11; btn.LayoutOrder=order; btn.AutoButtonColor=false; btn.Parent=tabBar
-        Instance.new("UICorner",btn).CornerRadius=UDim.new(0,6)
-        local page=Instance.new("ScrollingFrame"); page.Size=UDim2.new(1,-20,1,-110); page.Position=UDim2.fromOffset(10,100); page.BackgroundTransparency=1; page.ScrollBarThickness=2; page.ScrollBarImageColor3=Color3.fromRGB(255,120,200); page.Visible=false; page.Parent=f
-        local pl=Instance.new("UIListLayout"); pl.Padding=UDim.new(0,6); pl.Parent=page
-        tabs[idx]=btn; pages[idx]=page
-        btn.MouseButton1Click:Connect(function()
-            if minimized then return end
-            currentTab=idx
-            for i,b in ipairs(tabs)do
-                if i==idx then b.BackgroundColor3=Color3.fromRGB(255,120,200); b.TextColor3=Color3.fromRGB(255,255,255); pages[i].Visible=true
-                else b.BackgroundColor3=Color3.fromRGB(45,35,65); b.TextColor3=Color3.fromRGB(200,180,220); pages[i].Visible=false end
+local function slider(par,lbl,min,max,init,setter)
+    local row=Instance.new("TextButton"); row.Size=UDim2.new(1,-4,0,44); row.BackgroundColor3=Color3.fromRGB(30,20,45); row.Text=""; row.AutoButtonColor=false; row.Parent=par
+    Instance.new("UICorner",row).CornerRadius=UDim.new(0,8)
+    local n=Instance.new("TextLabel"); n.Size=UDim2.new(1,-60,0,16); n.Position=UDim2.fromOffset(10,4); n.BackgroundTransparency=1; n.Text=lbl; n.TextColor3=Color3.fromRGB(240,230,255); n.TextXAlignment=Enum.TextXAlignment.Left; n.Font=Enum.Font.GothamBold; n.TextSize=12; n.Parent=row
+    local v=Instance.new("TextLabel"); v.Size=UDim2.fromOffset(40,16); v.Position=UDim2.new(1,-50,0,4); v.BackgroundTransparency=1; v.Text=tostring(init); v.TextColor3=Color3.fromRGB(255,120,200); v.Font=Enum.Font.GothamBlack; v.TextSize=12; v.TextXAlignment=Enum.TextXAlignment.Right; v.Parent=row
+    local bar=Instance.new("Frame"); bar.Size=UDim2.new(1,-20,0,6); bar.Position=UDim2.new(0,10,1,-16); bar.BackgroundColor3=Color3.fromRGB(50,40,70); bar.Parent=row
+    Instance.new("UICorner",bar).CornerRadius=UDim.new(1,0)
+    local pct=(init-min)/(max-min)
+    local fill=Instance.new("Frame"); fill.Size=UDim2.new(pct,0,1,0); fill.BackgroundColor3=Color3.fromRGB(255,120,200); fill.Parent=bar
+    Instance.new("UICorner",fill).CornerRadius=UDim.new(1,0)
+    local knob=Instance.new("Frame"); knob.Size=UDim2.fromOffset(12,12); knob.Position=UDim2.new(pct,-6,.5,-6); knob.BackgroundColor3=Color3.fromRGB(255,255,255); knob.Parent=bar
+    Instance.new("UICorner",knob).CornerRadius=UDim.new(1,0)
+    local dragging=false
+    local function update(x)
+        local rel=math.clamp((x-bar.AbsolutePosition.X)/bar.AbsoluteSize.X,0,1)
+        local val=math.floor(min+(max-min)*rel+0.5)
+        fill.Size=UDim2.new(rel,0,1,0); knob.Position=UDim2.new(rel,-6,.5,-6); v.Text=tostring(val); setter(val)
+    end
+    row.InputBegan:Connect(function(i) if i.UserInputType==Enum.UserInputType.MouseButton1 or i.UserInputType==Enum.UserInputType.Touch then dragging=true; update(i.Position.X) end end)
+    UIS.InputChanged:Connect(function(i) if dragging and (i.UserInputType==Enum.UserInputType.MouseMovement or i.UserInputType==Enum.UserInputType.Touch) then update(i.Position.X) end end)
+    UIS.InputEnded:Connect(function(i) if i.UserInputType==Enum.UserInputType.MouseButton1 or i.UserInputType==Enum.UserInputType.Touch then dragging=false end end)
+end
+
+local bindTarget=nil
+local function hkRow(par,lbl,keyName)
+    local row=Instance.new("TextButton"); row.Size=UDim2.new(1,-4,0,32); row.BackgroundColor3=Color3.fromRGB(25,15,35); row.Text=""; row.AutoButtonColor=false; row.Parent=par
+    Instance.new("UICorner",row).CornerRadius=UDim.new(0,8)
+    local n=Instance.new("TextLabel"); n.Size=UDim2.new(1,-90,1,0); n.Position=UDim2.fromOffset(10,0); n.BackgroundTransparency=1; n.Text=lbl; n.TextColor3=Color3.fromRGB(220,200,240); n.TextXAlignment=Enum.TextXAlignment.Left; n.Font=Enum.Font.GothamBold; n.TextSize=12; n.Parent=row
+    
+    local k=Instance.new("TextButton"); k.Size=UDim2.fromOffset(70,20); k.Position=UDim2.new(1,-80,0.5,-10); k.BackgroundColor3=Color3.fromRGB(60,40,90); 
+    k.Text = keys[keyName] and keys[keyName].Name or "Chưa đặt"
+    k.TextColor3=Color3.fromRGB(255,120,200); k.Font=Enum.Font.GothamBlack; k.TextSize=12; k.AutoButtonColor=false; k.Parent=row
+    Instance.new("UICorner",k).CornerRadius=UDim.new(0,4)
+    
+    k.MouseButton1Click:Connect(function()
+        k.Text="Bấm phím..."
+        bindTarget=function(kc) keys[keyName]=kc; k.Text=kc.Name end
+    end)
+end
+
+section(pageMain,"CHỨC NĂNG CHÍNH")
+tog(pageMain,"Aimbot (Ngắm Tự Động)",true,function(x)cfg.aimbot=x end)
+tog(pageMain,"Chống Khựng (No Stun)",true,function(x)cfg.noStun=x end)
+tog(pageMain,"ESP (Hiện Máu)",true,function(x)cfg.esp=x end)
+tog(pageMain,"Đường Chỉa (Tracer)",true,function(x)cfg.tracer=x end)
+tog(pageMain,"Vòng Tròn FOV",true,function(x)cfg.fovEnabled=x end)
+
+section(pageMain,"TÙY CHỈNH KHOẢNG CÁCH")
+slider(pageMain,"Kích Thước FOV",50,500,cfg.fovRadius,function(x)cfg.fovRadius=x end)
+slider(pageMain,"Khoảng Cách Aim",100,2000,cfg.range,function(x)cfg.range=x end)
+slider(pageMain,"Khoảng Cách ESP",100,5000,cfg.espDist,function(x)cfg.espDist=x end)
+
+section(pageMove,"DI CHUYỂN")
+slider(pageMove,"Tốc Độ Chạy",16,300,cfg.ws,function(x)cfg.ws=x end)
+slider(pageMove,"Độ Nhảy",50,300,cfg.jp,function(x)cfg.jp=x end)
+
+section(pageKey,"PHÍM TẮT")
+hkRow(pageKey,"Bật/Tắt Aimbot","aimbot")
+hkRow(pageKey,"Bật/Tắt ESP","esp")
+
+section(pageGfx,"TỐI ƯU HÓA ĐỒ HỌA")
+tog(pageGfx,"Fix Lag Cơ Bản (Mượt Hơn)",false,function(x)
+    applyLowGFX(x)
+end)
+
+UIS.InputBegan:Connect(function(i,gp)
+    if bindTarget then bindTarget(i.KeyCode); bindTarget=nil; return end
+    if gp then return end
+    if keys.aimbot and i.KeyCode==keys.aimbot then cfg.aimbot=not cfg.aimbot end
+    if keys.esp and i.KeyCode==keys.esp then cfg.esp=not cfg.esp end
+end)
+
+-- ===== ICON CHỮ <3 =====
+local ov=Instance.new("TextButton"); ov.Size=UDim2.fromOffset(58,58); ov.Position=UDim2.new(1,-80,0,24); ov.BackgroundColor3=Color3.fromRGB(20,15,30); ov.Text=""; ov.AutoButtonColor=false; ov.Parent=g
+Instance.new("UICorner",ov).CornerRadius=UDim.new(0,14)
+local ovs=Instance.new("UIStroke"); ovs.Color=Color3.fromRGB(255,120,200); ovs.Thickness=1.5; ovs.Parent=ov
+local ovg=Instance.new("UIGradient"); ovg.Color=ColorSequence.new({ColorSequenceKeypoint.new(0,Color3.fromRGB(255,120,200)),ColorSequenceKeypoint.new(1,Color3.fromRGB(160,100,255))}); ovg.Rotation=45; ovg.Parent=ov
+
+local iconTxt=Instance.new("TextLabel")
+iconTxt.Size=UDim2.new(1,0,1,0)
+iconTxt.BackgroundTransparency=1
+iconTxt.Text="<3"
+iconTxt.TextColor3=Color3.fromRGB(255,120,200)
+iconTxt.Font=Enum.Font.FredokaOne
+iconTxt.TextSize=36
+iconTxt.Parent=ov
+
+local iconStroke=Instance.new("UIStroke")
+iconStroke.Color=Color3.fromRGB(100,20,60)
+iconStroke.Thickness=1.5
+iconStroke.Transparency=0.3
+iconStroke.Parent=iconTxt
+
+ov.MouseButton1Click:Connect(function()
+    f.Visible=not f.Visible
+end)
+
+task.spawn(function()
+    while running and ov.Parent do
+        task.wait(.15)
+        local active = cfg.aimbot
+        ovs.Color=active and Color3.fromRGB(255,120,200) or Color3.fromRGB(90,90,110)
+        iconTxt.TextColor3=active and Color3.fromRGB(255,120,200) or Color3.fromRGB(90,90,110)
+        ovg.Enabled=active
+    end
+end)
+
+-- Drag
+local dragging = false
+local dragInput = nil
+local dragStart = nil
+local startPos = nil
+
+header.InputBegan:Connect(function(input)
+    if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+        dragging = true
+        dragStart = input.Position
+        startPos = f.Position
+        input.Changed:Connect(function()
+            if input.UserInputState == Enum.UserInputState.End then
+                dragging = false
             end
         end)
-        return page
     end
+end)
 
-    local pageMain=makeTab("Chính",1,1)
-    local pageMove=makeTab("Di chuyển",2,2)
-    local pageKey=makeTab("Phím tắt",3,3)
-    local pageGfx=makeTab("Đồ họa",4,4)
-    pages[1].Visible=true
-    tabs[1].BackgroundColor3=Color3.fromRGB(255,120,200)
-    tabs[1].TextColor3=Color3.fromRGB(255,255,255)
-
-    local function section(par,label)
-        local lbl=Instance.new("TextLabel"); lbl.Size=UDim2.new(1,0,0,16); lbl.BackgroundTransparency=1; lbl.Text=label; lbl.TextColor3=Color3.fromRGB(255,160,220); lbl.Font=Enum.Font.GothamBlack; lbl.TextSize=11; lbl.TextXAlignment=Enum.TextXAlignment.Left; lbl.Parent=par
-        local pad=Instance.new("UIPadding"); pad.PaddingLeft=UDim.new(0,4); pad.Parent=lbl
+header.InputChanged:Connect(function(input)
+    if input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch then
+        dragInput = input
     end
+end)
 
-    local function tog(par,lbl,init,cb)
-        local row=Instance.new("TextButton"); row.Size=UDim2.new(1,-4,0,32); row.BackgroundColor3=Color3.fromRGB(30,20,45); row.Text=""; row.AutoButtonColor=false; row.Parent=par
-        Instance.new("UICorner",row).CornerRadius=UDim.new(0,8)
-        local l2=Instance.new("TextLabel"); l2.Size=UDim2.new(1,-50,1,0); l2.Position=UDim2.fromOffset(10,0); l2.BackgroundTransparency=1; l2.Text=lbl; l2.TextColor3=Color3.fromRGB(240,230,255); l2.TextXAlignment=Enum.TextXAlignment.Left; l2.Font=Enum.Font.GothamBold; l2.TextSize=13; l2.Parent=row
-        local s=init
-        local sw=Instance.new("Frame"); sw.Size=UDim2.fromOffset(36,18); sw.Position=UDim2.new(1,-44,0.5,-9); sw.BackgroundColor3=s and Color3.fromRGB(255,120,200) or Color3.fromRGB(50,40,70); sw.Parent=row
-        Instance.new("UICorner",sw).CornerRadius=UDim.new(1,0)
-        local kn=Instance.new("Frame"); kn.Size=UDim2.fromOffset(14,14); kn.Position=s and UDim2.new(1,-16,0.5,-7) or UDim2.new(0,2,0.5,-7); kn.BackgroundColor3=Color3.fromRGB(255,255,255); kn.Parent=sw
-        Instance.new("UICorner",kn).CornerRadius=UDim.new(1,0)
-        row.MouseButton1Click:Connect(function()
-            s=not s; sw.BackgroundColor3=s and Color3.fromRGB(255,120,200) or Color3.fromRGB(50,40,70)
-            Tween:Create(kn,TweenInfo.new(.15),{Position=s and UDim2.new(1,-16,0.5,-7) or UDim2.new(0,2,0.5,-7)}):Play()
-            if cb then pcall(cb,s) end
-        end)
+UIS.InputChanged:Connect(function(input)
+    if input == dragInput and dragging then
+        local delta = input.Position - dragStart
+        f.Position = UDim2.new(startPos.X.Scale, startPos.X.Offset + delta.X, startPos.Y.Scale, startPos.Y.Offset + delta.Y)
     end
-
-    local function slider(par,lbl,min,max,init,setter)
-        local row=Instance.new("TextButton"); row.Size=UDim2.new(1,-4,0,44); row.BackgroundColor3=Color3.fromRGB(30,20,45); row.Text=""; row.AutoButtonColor=false; row.Parent=par
-        Instance.new("UICorner",row).CornerRadius=UDim.new(0,8)
-        local n=Instance.new("TextLabel"); n.Size=UDim2.new(1,-60,0,16); n.Position=UDim2.fromOffset(10,4); n.BackgroundTransparency=1; n.Text=lbl; n.TextColor3=Color3.fromRGB(240,230,255); n.TextXAlignment=Enum.TextXAlignment.Left; n.Font=Enum.Font.GothamBold; n.TextSize=12; n.Parent=row
-        local v=Instance.new("TextLabel"); v.Size=UDim2.fromOffset(40,16); v.Position=UDim2.new(1,-50,0,4); v.BackgroundTransparency=1; v.Text=tostring(init); v.TextColor3=Color3.fromRGB(255,120,200); v.Font=Enum.Font.GothamBlack; v.TextSize=12; v.TextXAlignment=Enum.TextXAlignment.Right; v.Parent=row
-        local bar=Instance.new("Frame"); bar.Size=UDim2.new(1,-20,0,6); bar.Position=UDim2.new(0,10,1,-16); bar.BackgroundColor3=Color3.fromRGB(50,40,70); bar.Parent=row
-        Instance.new("UICorner",bar).CornerRadius=UDim.new(1,0)
-        local pct=(init-min)/(max-min)
-        local fill=Instance.new("Frame"); fill.Size=UDim2.new(pct,0,1,0); fill.BackgroundColor3=Color3.fromRGB(255,120,200); fill.Parent=bar
-        Instance.new("UICorner",fill).CornerRadius=UDim.new(1,0)
-        local knob=Instance.new("Frame"); knob.Size=UDim2.fromOffset(12,12); knob.Position=UDim2.new(pct,-6,.5,-6); knob.BackgroundColor3=Color3.fromRGB(255,255,255); knob.Parent=bar
-        Instance.new("UICorner",knob).CornerRadius=UDim.new(1,0)
-        local dragging=false
-        local function update(x)
-            local rel=math.clamp((x-bar.AbsolutePosition.X)/bar.AbsoluteSize.X,0,1)
-            local val=math.floor(min+(max-min)*rel+0.5)
-            fill.Size=UDim2.new(rel,0,1,0); knob.Position=UDim2.new(rel,-6,.5,-6); v.Text=tostring(val); setter(val)
-        end
-        row.InputBegan:Connect(function(i) if i.UserInputType==Enum.UserInputType.MouseButton1 or i.UserInputType==Enum.UserInputType.Touch then dragging=true; update(i.Position.X) end end)
-        UIS.InputChanged:Connect(function(i) if dragging and (i.UserInputType==Enum.UserInputType.MouseMovement or i.UserInputType==Enum.UserInputType.Touch) then update(i.Position.X) end end)
-        UIS.InputEnded:Connect(function(i) if i.UserInputType==Enum.UserInputType.MouseButton1 or i.UserInputType==Enum.UserInputType.Touch then dragging=false end end)
-    end
-
-    local bindTarget=nil
-    local function hkRow(par,lbl,keyName)
-        local row=Instance.new("TextButton"); row.Size=UDim2.new(1,-4,0,32); row.BackgroundColor3=Color3.fromRGB(25,15,35); row.Text=""; row.AutoButtonColor=false; row.Parent=par
-        Instance.new("UICorner",row).CornerRadius=UDim.new(0,8)
-        local n=Instance.new("TextLabel"); n.Size=UDim2.new(1,-90,1,0); n.Position=UDim2.fromOffset(10,0); n.BackgroundTransparency=1; n.Text=lbl; n.TextColor3=Color3.fromRGB(220,200,240); n.TextXAlignment=Enum.TextXAlignment.Left; n.Font=Enum.Font.GothamBold; n.TextSize=12; n.Parent=row
-        
-        local k=Instance.new("TextButton"); k.Size=UDim2.fromOffset(70,20); k.Position=UDim2.new(1,-80,0.5,-10); k.BackgroundColor3=Color3.fromRGB(60,40,90); 
-        k.Text = keys[keyName] and keys[keyName].Name or "Chưa đặt"
-        k.TextColor3=Color3.fromRGB(255,120,200); k.Font=Enum.Font.GothamBlack; k.TextSize=12; k.AutoButtonColor=false; k.Parent=row
-        Instance.new("UICorner",k).CornerRadius=UDim.new(0,4)
-        
-        k.MouseButton1Click:Connect(function()
-            k.Text="Bấm phím..."
-            bindTarget=function(kc) keys[keyName]=kc; k.Text=kc.Name end
-        end)
-    end
-
-    section(pageMain,"CHỨC NĂNG CHÍNH")
-    tog(pageMain,"Aimbot (Ngắm Tự Động)",true,function(x)cfg.aimbot=x end)
-    tog(pageMain,"Chống Khựng (No Stun)",true,function(x)cfg.noStun=x end)
-    tog(pageMain,"ESP (Hiện Máu)",true,function(x)cfg.esp=x end)
-    tog(pageMain,"Đường Chỉa (Tracer)",true,function(x)cfg.tracer=x end)
-    tog(pageMain,"Vòng Tròn FOV",true,function(x)cfg.fovEnabled=x end)
-    slider(pageMain,"Kích Thước FOV",50,500,cfg.fovRadius,function(x)cfg.fovRadius=x end)
-
-    section(pageMove,"DI CHUYỂN")
-    slider(pageMove,"Tốc Độ Chạy",16,300,cfg.ws,function(x)cfg.ws=x end)
-    slider(pageMove,"Độ Nhảy",50,300,cfg.jp,function(x)cfg.jp=x end)
-
-    section(pageKey,"PHÍM TẮT")
-    hkRow(pageKey,"Bật/Tắt Aimbot","aimbot")
-    hkRow(pageKey,"Bật/Tắt ESP","esp")
-
-    section(pageGfx,"TỐI ƯU HÓA ĐỒ HỌA")
-    tog(pageGfx,"Fix Lag Cơ Bản (Mượt Hơn)",false,function(x)
-        applyLowGFX(x)
-    end)
-
-    UIS.InputBegan:Connect(function(i,gp)
-        if bindTarget then bindTarget(i.KeyCode); bindTarget=nil; return end
-        if gp then return end
-        if keys.aimbot and i.KeyCode==keys.aimbot then cfg.aimbot=not cfg.aimbot end
-        if keys.esp and i.KeyCode==keys.esp then cfg.esp=not cfg.esp end
-    end)
-
-    local ov=Instance.new("TextButton"); ov.Size=UDim2.fromOffset(58,58); ov.Position=UDim2.new(1,-80,0,24); ov.BackgroundColor3=Color3.fromRGB(20,15,30); ov.Text=""; ov.AutoButtonColor=false; ov.Parent=g
-    Instance.new("UICorner",ov).CornerRadius=UDim.new(0,14)
-    local ovs=Instance.new("UIStroke"); ovs.Color=Color3.fromRGB(255,120,200); ovs.Thickness=1.5; ovs.Parent=ov
-    local ovg=Instance.new("UIGradient"); ovg.Color=ColorSequence.new({ColorSequenceKeypoint.new(0,Color3.fromRGB(255,120,200)),ColorSequenceKeypoint.new(1,Color3.fromRGB(160,100,255))}); ovg.Rotation=45; ovg.Parent=ov
-
-    local iconTxt=Instance.new("TextLabel")
-    iconTxt.Size=UDim2.new(1,0,1,0)
-    iconTxt.BackgroundTransparency=1
-    iconTxt.Text="<3"
-    iconTxt.TextColor3=Color3.fromRGB(255,120,200)
-    iconTxt.Font=Enum.Font.Sniglet
-    iconTxt.TextSize=36
-    iconTxt.Parent=ov
-
-    local iconStroke=Instance.new("UIStroke")
-    iconStroke.Color=Color3.fromRGB(100,20,60)
-    iconStroke.Thickness=1.5
-    iconStroke.Transparency=0.3
-    iconStroke.Parent=iconTxt
-
-    ov.MouseButton1Click:Connect(function()
-        f.Visible=not f.Visible
-    end)
-
-    task.spawn(function()
-        while running and ov.Parent do
-            task.wait(.15)
-            local active = cfg.aimbot
-            ovs.Color=active and Color3.fromRGB(255,120,200) or Color3.fromRGB(90,90,110)
-            iconTxt.TextColor3=active and Color3.fromRGB(255,120,200) or Color3.fromRGB(90,90,110)
-            ovg.Enabled=active
-        end
-    end)
-
-    local dragging = false
-    local dragInput = nil
-    local dragStart = nil
-    local startPos = nil
-
-    header.InputBegan:Connect(function(input)
-        if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
-            dragging = true
-            dragStart = input.Position
-            startPos = f.Position
-            
-            input.Changed:Connect(function()
-                if input.UserInputState == Enum.UserInputState.End then
-                    dragging = false
-                end
-            end)
-        end
-    end)
-
-    header.InputChanged:Connect(function(input)
-        if input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch then
-            dragInput = input
-        end
-    end)
-
-    UIS.InputChanged:Connect(function(input)
-        if input == dragInput and dragging then
-            local delta = input.Position - dragStart
-            f.Position = UDim2.new(startPos.X.Scale, startPos.X.Offset + delta.X, startPos.Y.Scale, startPos.Y.Offset + delta.Y)
-        end
-    end)
 end)
 
 print("[dt pvp] loaded")
