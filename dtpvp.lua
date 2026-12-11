@@ -9,7 +9,6 @@ local mouse=lp:GetMouse()
 if getgenv and getgenv().dtpvp_loaded then pcall(function() getgenv().dtpvp_stop() end) end
 if getgenv then getgenv().dtpvp_loaded=true end
 local running=true
-local menuOpen=true
 if getgenv then getgenv().dtpvp_stop=function() running=false end end
 
 local cfg={
@@ -51,7 +50,7 @@ if hookfunction and newcclosure and getrawmetatable then
         local oldIdx=mt.__index
         setreadonly(mt,false)
         mt.__index=newcclosure(function(self,k)
-            if cfg.noStun and menuOpen and k=="LoadAnimation" and typeof(self)=="Instance" and self:IsA("Animator") then
+            if cfg.noStun and k=="LoadAnimation" and typeof(self)=="Instance" and self:IsA("Animator") then
                 local animator=self
                 return newcclosure(function(_,anim)
                     local track=oldIdx(animator,"LoadAnimation")(animator,anim)
@@ -79,7 +78,7 @@ pcall(function()
     setreadonly(mt,false)
 
     mt.__index=newcclosure(function(self,k)
-        if cfg.aimbot and menuOpen and tgt and tgt.Character then
+        if cfg.aimbot and tgt and tgt.Character then
             local tPart=tgt.Character:FindFirstChild(cfg.part) or hrp(tgt.Character)
             local myRoot=hrp(lp.Character)
             if tPart and myRoot then
@@ -105,7 +104,7 @@ pcall(function()
     end)
 
     mt.__newindex=newcclosure(function(self,k,v)
-        if k=="CFrame" and self==cam and cfg.aimbot and menuOpen and tgt and tgt.Character and tick()<aimWindow then
+        if k=="CFrame" and self==cam and cfg.aimbot and tgt and tgt.Character and tick()<aimWindow then
             local tPart=tgt.Character:FindFirstChild(cfg.part) or hrp(tgt.Character)
             if tPart then
                 local toTgt=tPart.Position-v.Position
@@ -117,7 +116,7 @@ pcall(function()
 
     mt.__namecall=newcclosure(function(self,...)
         local method=getnamecallmethod()
-        if cfg.aimbot and menuOpen and tgt and tgt.Character and method=="FireServer" and typeof(self)=="Instance" and self:IsA("RemoteEvent") then
+        if cfg.aimbot and tgt and tgt.Character and method=="FireServer" and typeof(self)=="Instance" and self:IsA("RemoteEvent") then
             local tPart=tgt.Character:FindFirstChild(cfg.part) or hrp(tgt.Character)
             local myRoot=hrp(lp.Character)
             if tPart and myRoot then
@@ -143,14 +142,14 @@ end)
 
 task.spawn(function()
     while running and task.wait(.03) do
-        if cfg.aimbot and menuOpen then tgt=pick() else tgt=nil end
+        if cfg.aimbot then tgt=pick() else tgt=nil end
     end
 end)
 
 local skillKeys={Enum.KeyCode.Z,Enum.KeyCode.X,Enum.KeyCode.C,Enum.KeyCode.V,Enum.KeyCode.Q,Enum.KeyCode.E,Enum.KeyCode.R,Enum.KeyCode.T,Enum.KeyCode.Y,Enum.KeyCode.F,Enum.KeyCode.G}
 task.spawn(function()
     while running and task.wait(.03) do
-        if cfg.aimbot and menuOpen and tgt and tgt.Character then
+        if cfg.aimbot and tgt and tgt.Character then
             local firing=false
             for _,key in ipairs(skillKeys)do
                 if UIS:IsKeyDown(key) then firing=true;break end
@@ -162,7 +161,7 @@ task.spawn(function()
 end)
 
 RS.RenderStepped:Connect(function()
-    if not running or not menuOpen then return end
+    if not running then return end
     local h=hum(lp.Character)
     if h then
         h.WalkSpeed=cfg.ws
@@ -205,13 +204,13 @@ P.PlayerRemoving:Connect(remESP)
 RS.RenderStepped:Connect(function()
     if not running then return end
     if fovCircle then
-        if menuOpen and cfg.aimbot and cfg.fovEnabled then
+        if cfg.aimbot and cfg.fovEnabled then
             fovCircle.Visible=true; fovCircle.Position=Vector2.new(cam.ViewportSize.X/2,cam.ViewportSize.Y/2); fovCircle.Radius=cfg.fovRadius
         else fovCircle.Visible=false end
     end
     for plr,d in pairs(espData) do
         local c=plr.Character; local h=c and hum(c); local r=c and hrp(c)
-        if not menuOpen or not cfg.esp or not h or not r or h.Health<=0 then
+        if not cfg.esp or not h or not r or h.Health<=0 then
             d.n.Visible=false; d.b.Visible=false; d.hp.Visible=false
         else
             local dist=(r.Position-cam.CFrame.Position).Magnitude
@@ -233,7 +232,7 @@ RS.RenderStepped:Connect(function()
         end
     end
     if tracerLine then
-        if menuOpen and cfg.aimbot and cfg.tracer and tgt and tgt.Character then
+        if cfg.aimbot and cfg.tracer and tgt and tgt.Character then
             local tPart=tgt.Character:FindFirstChild(cfg.part) or hrp(tgt.Character)
             if tPart then
                 local sp,onScreen=cam:WorldToViewportPoint(tPart.Position)
@@ -247,7 +246,7 @@ RS.RenderStepped:Connect(function()
     end
 end)
 
--- ===== UI HIỆN ĐẠI =====
+-- ===== UI =====
 local parent=pcall(function()return game:GetService("CoreGui")end)and game:GetService("CoreGui")or lp:WaitForChild("PlayerGui")
 local old=parent:FindFirstChild("dtpvp"); if old then old:Destroy() end
 local g=Instance.new("ScreenGui"); g.Name="dtpvp"; g.ResetOnSpawn=false; g.IgnoreGuiInset=true; g.ZIndexBehavior=Enum.ZIndexBehavior.Sibling; g.Parent=parent
@@ -283,7 +282,6 @@ task.delay(3, function()
     task.wait(0.5); welcome:Destroy()
 end)
 
--- Main Menu
 local f=Instance.new("Frame"); f.Size=UDim2.fromOffset(380,420); f.Position=UDim2.new(0,40,0,60); f.BackgroundColor3=Color3.fromRGB(15,18,15); f.Parent=g
 Instance.new("UICorner",f).CornerRadius=UDim.new(0,16)
 local st=Instance.new("UIStroke"); st.Color=Color3.fromRGB(50,255,100); st.Thickness=1.5; st.Transparency=.2; st.Parent=f
@@ -422,47 +420,37 @@ UIS.InputBegan:Connect(function(i,gp)
     if i.KeyCode==keys.esp then cfg.esp=not cfg.esp end
 end)
 
--- ===== VẼ ICON ANIME BẰNG FRAME =====
+-- ===== ICON CHỮ <3 =====
 local ov=Instance.new("TextButton"); ov.Size=UDim2.fromOffset(58,58); ov.Position=UDim2.new(1,-80,0,24); ov.BackgroundColor3=Color3.fromRGB(15,18,15); ov.Text=""; ov.AutoButtonColor=false; ov.Parent=g
 Instance.new("UICorner",ov).CornerRadius=UDim.new(0,14)
-local ovs=Instance.new("UIStroke"); ovs.Color=Color3.fromRGB(50,255,100); ovs.Thickness=1.5; ovs.Parent=ov
-local ovg=Instance.new("UIGradient"); ovg.Color=ColorSequence.new({ColorSequenceKeypoint.new(0,Color3.fromRGB(50,255,100)),ColorSequenceKeypoint.new(1,Color3.fromRGB(200,255,200))}); ovg.Rotation=45; ovg.Parent=ov
+local ovs=Instance.new("UIStroke"); ovs.Color=Color3.fromRGB(255,50,100); ovs.Thickness=1.5; ovs.Parent=ov
+local ovg=Instance.new("UIGradient"); ovg.Color=ColorSequence.new({ColorSequenceKeypoint.new(0,Color3.fromRGB(255,50,100)),ColorSequenceKeypoint.new(1,Color3.fromRGB(255,150,200))}); ovg.Rotation=45; ovg.Parent=ov
 
--- Vẽ mặt Anime
-local face=Instance.new("Frame"); face.Size=UDim2.fromOffset(34,34); face.Position=UDim2.new(.5,-17,.5,-17); face.BackgroundColor3=Color3.fromRGB(255,230,210); face.BorderSizePixel=0; face.Parent=ov
-Instance.new("UICorner",face).CornerRadius=UDim.new(1,0)
--- Tóc (viền ngoài)
-local hair=Instance.new("Frame"); hair.Size=UDim2.fromOffset(40,20); hair.Position=UDim2.new(.5,-20,0,-4); hair.BackgroundColor3=Color3.fromRGB(60,40,80); hair.BorderSizePixel=0; hair.Parent=ov
-Instance.new("UICorner",hair).CornerRadius=UDim.new(1,0)
--- Mắt trái
-local eyeL=Instance.new("Frame"); eyeL.Size=UDim2.fromOffset(8,10); eyeL.Position=UDim2.new(0,10,0,16); eyeL.BackgroundColor3=Color3.fromRGB(60,100,180); eyeL.BorderSizePixel=0; eyeL.Parent=ov
-Instance.new("UICorner",eyeL).CornerRadius=UDim.new(1,0)
--- Mắt phải
-local eyeR=Instance.new("Frame"); eyeR.Size=UDim2.fromOffset(8,10); eyeR.Position=UDim2.new(1,-18,0,16); eyeR.BackgroundColor3=Color3.fromRGB(60,100,180); eyeR.BorderSizePixel=0; eyeR.Parent=ov
-Instance.new("UICorner",eyeR).CornerRadius=UDim.new(1,0)
--- Đồng tử trái
-local pupL=Instance.new("Frame"); pupL.Size=UDim2.fromOffset(3,4); pupL.Position=UDim2.new(0,12,0,19); pupL.BackgroundColor3=Color3.fromRGB(20,20,30); pupL.BorderSizePixel=0; pupL.Parent=ov
-Instance.new("UICorner",pupL).CornerRadius=UDim.new(1,0)
--- Đồng tử phải
-local pupR=Instance.new("Frame"); pupR.Size=UDim2.fromOffset(3,4); pupR.Position=UDim2.new(1,-16,0,19); pupR.BackgroundColor3=Color3.fromRGB(20,20,30); pupR.BorderSizePixel=0; pupR.Parent=ov
-Instance.new("UICorner",pupR).CornerRadius=UDim.new(1,0)
--- Má hồng trái
-local blushL=Instance.new("Frame"); blushL.Size=UDim2.fromOffset(6,3); blushL.Position=UDim2.new(0,8,0,28); blushL.BackgroundColor3=Color3.fromRGB(255,150,150); blushL.BackgroundTransparency=0.5; blushL.BorderSizePixel=0; blushL.Parent=ov
-Instance.new("UICorner",blushL).CornerRadius=UDim.new(1,0)
--- Má hồng phải
-local blushR=Instance.new("Frame"); blushR.Size=UDim2.fromOffset(6,3); blushR.Position=UDim2.new(1,-14,0,28); blushR.BackgroundColor3=Color3.fromRGB(255,150,150); blushR.BackgroundTransparency=0.5; blushR.BorderSizePixel=0; blushR.Parent=ov
-Instance.new("UICorner",blushR).CornerRadius=UDim.new(1,0)
+local iconTxt=Instance.new("TextLabel")
+iconTxt.Size=UDim2.new(1,0,1,0)
+iconTxt.BackgroundTransparency=1
+iconTxt.Text="<3"
+iconTxt.TextColor3=Color3.fromRGB(255,60,120)
+iconTxt.Font=Enum.Font.LuckiestGuy
+iconTxt.TextSize=32
+iconTxt.Parent=ov
+
+local iconStroke=Instance.new("UIStroke")
+iconStroke.Color=Color3.fromRGB(150,20,60)
+iconStroke.Thickness=1.5
+iconStroke.Transparency=0.3
+iconStroke.Parent=iconTxt
 
 ov.MouseButton1Click:Connect(function()
     f.Visible=not f.Visible
-    menuOpen=f.Visible
 end)
 
 task.spawn(function()
     while running and ov.Parent do
         task.wait(.15)
-        local active = cfg.aimbot and menuOpen
-        ovs.Color=active and Color3.fromRGB(50,255,100) or Color3.fromRGB(90,90,110)
+        local active = cfg.aimbot
+        ovs.Color=active and Color3.fromRGB(255,50,100) or Color3.fromRGB(90,90,110)
+        iconTxt.TextColor3=active and Color3.fromRGB(255,60,120) or Color3.fromRGB(90,90,110)
         ovg.Enabled=active
     end
 end)
