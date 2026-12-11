@@ -26,20 +26,32 @@ local function hrp(c) return c and c:FindFirstChild("HumanoidRootPart") end
 -- FIX LAG
 local isLowGfx = false
 local lighting = game:GetService("Lighting")
-local oldShadows = lighting.GlobalShadows
+local gfxCache = {}
 
 local function applyLowGFX(state)
     isLowGfx = state
     if state then
-        lighting.GlobalShadows = false
-        lighting.FogEnd = 100000
-        for _,v in pairs(lighting:GetChildren()) do
-            if v:IsA("PostEffect") then v.Enabled = false end
+        if not gfxCache.shadows then
+            gfxCache.shadows = lighting.GlobalShadows
+            gfxCache.postfx = {}
+            lighting.GlobalShadows = false
+            lighting.FogEnd = 100000
+            for _,v in pairs(lighting:GetChildren()) do
+                if v:IsA("PostEffect") or v:IsA("Atmosphere") then
+                    gfxCache.postfx[v] = v.Enabled
+                    v.Enabled = false
+                end
+            end
         end
     else
-        lighting.GlobalShadows = oldShadows
-        for _,v in pairs(lighting:GetChildren()) do
-            if v:IsA("PostEffect") then v.Enabled = true end
+        if gfxCache.shadows ~= nil then
+            lighting.GlobalShadows = gfxCache.shadows
+            for v, enabled in pairs(gfxCache.postfx) do
+                if v and v.Parent then
+                    v.Enabled = enabled -- Trả lại CHÍNH XÁC trạng thái cũ, không bật bừa
+                end
+            end
+            gfxCache = {}
         end
     end
 end
@@ -319,6 +331,7 @@ local fixh=Instance.new("Frame"); fixh.Size=UDim2.new(1,0,0,16); fixh.Position=U
 local grad=Instance.new("UIGradient"); grad.Color=ColorSequence.new({ColorSequenceKeypoint.new(0,Color3.fromRGB(255,120,200)),ColorSequenceKeypoint.new(1,Color3.fromRGB(160,100,255))}); grad.Rotation=25; grad.Parent=header
 
 local title=Instance.new("TextLabel"); title.Size=UDim2.new(1,-100,1,0); title.Position=UDim2.fromOffset(16,0); title.BackgroundTransparency=1; title.Text="DT PVP"; title.TextColor3=Color3.fromRGB(255,255,255); title.Font=Enum.Font.FredokaOne; title.TextSize=28; title.TextXAlignment=Enum.TextXAlignment.Left; title.Parent=header
+title.Active = false -- FIX KÉO THẢ
 local ts=Instance.new("UIStroke"); ts.Color=Color3.fromRGB(100,20,60); ts.Thickness=1.5; ts.Transparency=.3; ts.Parent=title
 
 local xBtn=Instance.new("TextButton"); xBtn.Size=UDim2.fromOffset(24,24); xBtn.Position=UDim2.new(1,-32,0.5,-12); xBtn.BackgroundColor3=Color3.fromRGB(255,60,100); xBtn.Text="X"; xBtn.TextColor3=Color3.fromRGB(255,255,255); xBtn.Font=Enum.Font.GothamBold; xBtn.TextSize=14; xBtn.Parent=header
@@ -437,7 +450,7 @@ local function hkRow(par,lbl,keyName)
 end
 
 section(pageMain,"CHỨC NĂNG CHÍNH")
-tog(pageMain,"Aimbot (Ngắm Tự Động)",true,function(x)cfg.aimbot=x end)
+tog(pageMain,"Silent Aim 360",true,function(x)cfg.aimbot=x end)
 tog(pageMain,"Chống Khựng (No Stun)",true,function(x)cfg.noStun=x end)
 tog(pageMain,"ESP (Hiện Máu)",true,function(x)cfg.esp=x end)
 tog(pageMain,"Đường Chỉa (Tracer)",true,function(x)cfg.tracer=x end)
@@ -453,7 +466,7 @@ slider(pageMove,"Tốc Độ Chạy",16,300,cfg.ws,function(x)cfg.ws=x end)
 slider(pageMove,"Độ Nhảy",50,300,cfg.jp,function(x)cfg.jp=x end)
 
 section(pageKey,"PHÍM TẮT")
-hkRow(pageKey,"Bật/Tắt Aimbot","aimbot")
+hkRow(pageKey,"Bật/Tắt Aim","aimbot")
 hkRow(pageKey,"Bật/Tắt ESP","esp")
 
 section(pageGfx,"TỐI ƯU HÓA ĐỒ HỌA")
@@ -503,7 +516,7 @@ task.spawn(function()
     end
 end)
 
--- Drag
+-- ===== Drag =====
 local dragging = false
 local dragInput = nil
 local dragStart = nil
@@ -514,6 +527,7 @@ header.InputBegan:Connect(function(input)
         dragging = true
         dragStart = input.Position
         startPos = f.Position
+        
         input.Changed:Connect(function()
             if input.UserInputState == Enum.UserInputState.End then
                 dragging = false
