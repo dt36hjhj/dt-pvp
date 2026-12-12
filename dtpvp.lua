@@ -3,6 +3,7 @@ local RS=game:GetService("RunService")
 local UIS=game:GetService("UserInputService")
 local Tween=game:GetService("TweenService")
 local VIM=game:GetService("VirtualUser")
+local CS=game:GetService("CollectionService")
 local lp=P.LocalPlayer
 local cam=workspace.CurrentCamera
 local mouse=lp:GetMouse()
@@ -10,7 +11,15 @@ local mouse=lp:GetMouse()
 if getgenv and getgenv().dtpvp_loaded then pcall(function() getgenv().dtpvp_stop() end) end
 if getgenv then getgenv().dtpvp_loaded=true end
 local running=true
-if getgenv then getgenv().dtpvp_stop=function() running=false end end
+local activeTween=nil
+local farmBV=nil
+if getgenv then
+    getgenv().dtpvp_stop=function()
+        running=false
+        if activeTween then pcall(function() activeTween:Cancel() end) activeTween=nil end
+        if farmBV then pcall(function() farmBV:Destroy() end) farmBV=nil end
+    end
+end
 
 local cfg={
     aimbot=true, range=1000, part="Head",
@@ -23,7 +32,11 @@ local cfg={
     -- Hitbox Config
     hitboxEnabled=false,
     hitboxSize=8,
-    m1Expand=true
+    m1Expand=true,
+    -- Farm Chest Config
+    farmChest=false,
+    farmTween=true,
+    farmSpeed=300
 }
 local keys={aimbot=nil, esp=nil}
 
@@ -260,30 +273,34 @@ RS.RenderStepped:Connect(function()
     end
 end)
 
-local useDrawing=(typeof(Drawing)=="table")
+local useDrawing=(typeof(Drawing)=="table" or typeof(Drawing)=="userdata") and Drawing.new~=nil
 local espData={}
 local fruitESPs={}
 local fovCircle=nil
 local tracerLine=nil
 
 if useDrawing then
-    fovCircle=Drawing.new("Circle")
-    fovCircle.Thickness=1.5; fovCircle.NumSides=60; fovCircle.Filled=false; fovCircle.Color=Color3.fromRGB(255,120,200); fovCircle.Transparency=0.5; fovCircle.Visible=false
-    
-    tracerLine=Drawing.new("Line")
-    tracerLine.Thickness=2; tracerLine.Color=Color3.fromRGB(255,120,200); tracerLine.Transparency=0.8; tracerLine.Visible=false
+    pcall(function()
+        fovCircle=Drawing.new("Circle")
+        fovCircle.Thickness=1.5; fovCircle.NumSides=60; fovCircle.Filled=false; fovCircle.Color=Color3.fromRGB(255,120,200); fovCircle.Transparency=0.5; fovCircle.Visible=false
+        
+        tracerLine=Drawing.new("Line")
+        tracerLine.Thickness=2; tracerLine.Color=Color3.fromRGB(255,120,200); tracerLine.Transparency=0.8; tracerLine.Visible=false
+    end)
 end
 
 local function addESP(plr)
     if plr==lp or espData[plr] or not useDrawing then return end
-    espData[plr]={ n=Drawing.new("Text"), b=Drawing.new("Square"), hp=Drawing.new("Text") }
-    espData[plr].n.Center=true; espData[plr].n.Outline=true; espData[plr].n.Size=14; espData[plr].n.Color=Color3.fromRGB(255,255,255)
-    espData[plr].b.Thickness=1.5; espData[plr].b.Filled=false; espData[plr].b.Color=Color3.fromRGB(255,120,200)
-    espData[plr].hp.Center=true; espData[plr].hp.Outline=true; espData[plr].hp.Size=12; espData[plr].hp.Color=Color3.fromRGB(60,220,120)
+    pcall(function()
+        espData[plr]={ n=Drawing.new("Text"), b=Drawing.new("Square"), hp=Drawing.new("Text") }
+        espData[plr].n.Center=true; espData[plr].n.Outline=true; espData[plr].n.Size=14; espData[plr].n.Color=Color3.fromRGB(255,255,255)
+        espData[plr].b.Thickness=1.5; espData[plr].b.Filled=false; espData[plr].b.Color=Color3.fromRGB(255,120,200)
+        espData[plr].hp.Center=true; espData[plr].hp.Outline=true; espData[plr].hp.Size=12; espData[plr].hp.Color=Color3.fromRGB(60,220,120)
+    end)
 end
 local function remESP(plr)
     if espData[plr] then
-        espData[plr].n:Remove(); espData[plr].b:Remove(); espData[plr].hp:Remove()
+        pcall(function() espData[plr].n:Remove(); espData[plr].b:Remove(); espData[plr].hp:Remove() end)
         espData[plr]=nil
     end
 end
@@ -294,9 +311,11 @@ P.PlayerRemoving:Connect(remESP)
 RS.RenderStepped:Connect(function()
     if not running then return end
     if fovCircle then
-        if cfg.aimbot and cfg.fovEnabled then
-            fovCircle.Visible=true; fovCircle.Position=Vector2.new(cam.ViewportSize.X/2,cam.ViewportSize.Y/2); fovCircle.Radius=cfg.fovRadius
-        else fovCircle.Visible=false end
+        pcall(function()
+            if cfg.aimbot and cfg.fovEnabled then
+                fovCircle.Visible=true; fovCircle.Position=Vector2.new(cam.ViewportSize.X/2,cam.ViewportSize.Y/2); fovCircle.Radius=cfg.fovRadius
+            else fovCircle.Visible=false end
+        end)
     end
     for plr,d in pairs(espData) do
         local c=plr.Character; local h=c and hum(c); local r=c and hrp(c)
@@ -334,39 +353,53 @@ RS.RenderStepped:Connect(function()
     
     -- TRACER
     if tracerLine then
-        if cfg.aimbot and cfg.tracer and tgt and tgt.Character then
-            local tPart=tgt.Character:FindFirstChild(cfg.part) or hrp(tgt.Character)
-            if tPart then
-                local sp,onScreen=cam:WorldToViewportPoint(tPart.Position)
-                if onScreen then
-                    tracerLine.From=Vector2.new(cam.ViewportSize.X/2, cam.ViewportSize.Y/2)
-                    tracerLine.To=Vector2.new(sp.X, sp.Y)
-                    tracerLine.Visible=true
+        pcall(function()
+            if cfg.aimbot and cfg.tracer and tgt and tgt.Character then
+                local tPart=tgt.Character:FindFirstChild(cfg.part) or hrp(tgt.Character)
+                if tPart then
+                    local sp,onScreen=cam:WorldToViewportPoint(tPart.Position)
+                    if onScreen then
+                        tracerLine.From=Vector2.new(cam.ViewportSize.X/2, cam.ViewportSize.Y/2)
+                        tracerLine.To=Vector2.new(sp.X, sp.Y)
+                        tracerLine.Visible=true
+                    else tracerLine.Visible=false end
                 else tracerLine.Visible=false end
-            end
-        else tracerLine.Visible=false end
+            else tracerLine.Visible=false end
+        end)
     end
 
     -- FRUIT ESP
     if useDrawing then
+        for obj, d in pairs(fruitESPs) do
+            if not obj or not obj.Parent then
+                pcall(function() d:Remove() end)
+                fruitESPs[obj]=nil
+            end
+        end
         for _, obj in ipairs(workspace:GetChildren()) do
             local isFruit = false
-            if obj.Name == "Fruit" or (obj:IsA("Tool") and (obj.Name:find("Fruit") or obj.Name:find("Fruit"))) then isFruit = true end
+            if obj.Name == "Fruit" or (obj:IsA("Tool") and obj.Name:find("Fruit")) then isFruit = true end
             if isFruit then
                 if not fruitESPs[obj] then
-                    fruitESPs[obj] = Drawing.new("Text")
-                    fruitESPs[obj].Center = true
-                    fruitESPs[obj].Outline = true
-                    fruitESPs[obj].Size = 14
-                    fruitESPs[obj].Color = Color3.fromRGB(255, 200, 50)
+                    pcall(function()
+                        fruitESPs[obj] = Drawing.new("Text")
+                        fruitESPs[obj].Center = true
+                        fruitESPs[obj].Outline = true
+                        fruitESPs[obj].Size = 14
+                        fruitESPs[obj].Color = Color3.fromRGB(255, 200, 50)
+                    end)
                 end
-                local sp, onScreen = cam:WorldToViewportPoint(obj:GetPivot().Position)
-                if onScreen and cfg.fruitEsp then
-                    fruitESPs[obj].Visible = true
-                    fruitESPs[obj].Text = "[FRUIT] "..obj.Name
-                    fruitESPs[obj].Position = Vector2.new(sp.X, sp.Y)
-                else
-                    fruitESPs[obj].Visible = false
+                if fruitESPs[obj] then
+                    pcall(function()
+                        local sp, onScreen = cam:WorldToViewportPoint(obj:GetPivot().Position)
+                        if onScreen and cfg.fruitEsp then
+                            fruitESPs[obj].Visible = true
+                            fruitESPs[obj].Text = "[FRUIT] "..obj.Name
+                            fruitESPs[obj].Position = Vector2.new(sp.X, sp.Y)
+                        else
+                            fruitESPs[obj].Visible = false
+                        end
+                    end)
                 end
             end
         end
@@ -374,10 +407,11 @@ RS.RenderStepped:Connect(function()
 end)
 
 -- ===== UI =====
-local parent
+local parent=nil
 if gethui then
-    parent = gethui()
-else
+    pcall(function() parent = gethui() end)
+end
+if not parent then
     pcall(function() parent = game:GetService("CoreGui") end)
     if not parent then parent = lp:WaitForChild("PlayerGui") end
 end
@@ -407,12 +441,13 @@ Tween:Create(wTitle,TweenInfo.new(0.5),{TextTransparency=0}):Play()
 Tween:Create(wSub,TweenInfo.new(0.5),{TextTransparency=0}):Play()
 Tween:Create(wSub2,TweenInfo.new(0.5),{TextTransparency=0}):Play()
 task.delay(3, function()
+    if not welcome or not welcome.Parent then return end
     Tween:Create(welcome,TweenInfo.new(0.5),{BackgroundTransparency=1}):Play()
     Tween:Create(wStr,TweenInfo.new(0.5),{Transparency=1}):Play()
     Tween:Create(wTitle,TweenInfo.new(0.5),{TextTransparency=1}):Play()
     Tween:Create(wSub,TweenInfo.new(0.5),{TextTransparency=1}):Play()
     Tween:Create(wSub2,TweenInfo.new(0.5),{TextTransparency=1}):Play()
-    task.wait(0.5); welcome:Destroy()
+    task.wait(0.5); if welcome then welcome:Destroy() end
 end)
 
 local f=Instance.new("Frame"); f.Size=UDim2.fromOffset(400,490); f.Position=UDim2.new(0,40,0,40); f.BackgroundColor3=Color3.fromRGB(20,15,30); f.Parent=g
@@ -434,9 +469,14 @@ local xBtn=Instance.new("TextButton"); xBtn.Size=UDim2.fromOffset(24,24); xBtn.P
 Instance.new("UICorner",xBtn).CornerRadius=UDim.new(0,6)
 xBtn.MouseButton1Click:Connect(function() 
     for plr in pairs(espData) do remESP(plr) end
-    if fovCircle then fovCircle:Remove() end
-    if tracerLine then tracerLine:Remove() end
-    running=false; g:Destroy() 
+    for _,d in pairs(fruitESPs) do pcall(function() d:Remove() end) end
+    table.clear(fruitESPs)
+    if fovCircle then pcall(function() fovCircle:Remove() end) end
+    if tracerLine then pcall(function() tracerLine:Remove() end) end
+    running=false
+    if activeTween then pcall(function() activeTween:Cancel() end) activeTween=nil end
+    if farmBV then pcall(function() farmBV:Destroy() end) farmBV=nil end
+    g:Destroy() 
 end)
 
 local mBtn=Instance.new("TextButton"); mBtn.Size=UDim2.fromOffset(24,24); mBtn.Position=UDim2.new(1,-62,0.5,-12); mBtn.BackgroundColor3=Color3.fromRGB(80,60,120); mBtn.Text="-"; mBtn.TextColor3=Color3.fromRGB(255,255,255); mBtn.Font=Enum.Font.GothamBold; mBtn.TextSize=20; mBtn.Parent=header
@@ -461,7 +501,7 @@ end)
 local function makeTab(name,order,idx)
     local btn=Instance.new("TextButton"); btn.Size=UDim2.fromOffset(60,24); btn.BackgroundColor3=Color3.fromRGB(45,35,65); btn.Text=name; btn.TextColor3=Color3.fromRGB(200,180,220); btn.Font=Enum.Font.GothamBold; btn.TextSize=11; btn.LayoutOrder=order; btn.AutoButtonColor=false; btn.Parent=tabBar
     Instance.new("UICorner",btn).CornerRadius=UDim.new(0,6)
-    local page=Instance.new("ScrollingFrame"); page.Size=UDim2.new(1,-20,1,-110); page.Position=UDim2.fromOffset(10,100); page.BackgroundTransparency=1; page.ScrollBarThickness=2; page.ScrollBarImageColor3=Color3.fromRGB(255,120,200); page.Visible=false; page.Parent=f
+    local page=Instance.new("ScrollingFrame"); page.Size=UDim2.new(1,-20,1,-110); page.Position=UDim2.fromOffset(10,100); page.BackgroundTransparency=1; page.ScrollBarThickness=2; page.ScrollBarImageColor3=Color3.fromRGB(255,120,200); page.CanvasSize=UDim2.new(0,0,0,0); page.AutomaticCanvasSize=Enum.AutomaticSize.Y; page.Visible=false; page.Parent=f
     local pl=Instance.new("UIListLayout"); pl.Padding=UDim.new(0,6); pl.Parent=page
     tabs[idx]=btn; pages[idx]=page
     btn.MouseButton1Click:Connect(function()
@@ -479,6 +519,7 @@ local pageMain=makeTab("Chính",1,1)
 local pageVisual=makeTab("Visual",2,2)
 local pageMove=makeTab("Move",3,3)
 local pageKey=makeTab("Key",4,4)
+local pageFarm=makeTab("Farm",5,5)
 pages[1].Visible=true
 tabs[1].BackgroundColor3=Color3.fromRGB(255,120,200)
 tabs[1].TextColor3=Color3.fromRGB(255,255,255)
@@ -523,7 +564,7 @@ local function slider(par,lbl,min,max,init,setter)
         fill.Size=UDim2.new(rel,0,1,0); knob.Position=UDim2.new(rel,-6,.5,-6); v.Text=tostring(val); setter(val)
     end
     row.InputBegan:Connect(function(i) if i.UserInputType==Enum.UserInputType.MouseButton1 or i.UserInputType==Enum.UserInputType.Touch then dragging=true; update(i.Position.X) end end)
-    UIS.InputChanged:Connect(function(i) if dragging and (i.UserInputType==Enum.UserInputType.MouseMovement or i.UserInputType==Enum.UserInputType.Touch) then update(i.Position.X) end end)
+    UIS.InputChanged:Connect(function(i) if running and dragging and (i.UserInputType==Enum.UserInputType.MouseMovement or i.UserInputType==Enum.UserInputType.Touch) then update(i.Position.X) end end)
     UIS.InputEnded:Connect(function(i) if i.UserInputType==Enum.UserInputType.MouseButton1 or i.UserInputType==Enum.UserInputType.Touch then dragging=false end end)
 end
 
@@ -573,14 +614,174 @@ section(pageKey,"PHÍM TẮT")
 hkRow(pageKey,"Bật/Tắt Aim","aimbot")
 hkRow(pageKey,"Bật/Tắt ESP","esp")
 
+section(pageFarm,"FARM RƯƠNG")
+tog(pageFarm,"Auto Farm Rương",false,function(x)
+    cfg.farmChest=x
+    if not x then
+        if activeTween then pcall(function() activeTween:Cancel() end) activeTween=nil end
+        if farmBV then pcall(function() farmBV:Destroy() end) farmBV=nil end
+    end
+end)
+tog(pageFarm,"Bay Tween (An Toàn)",true,function(x)cfg.farmTween=x end)
+slider(pageFarm,"Tốc Độ Bay",100,500,cfg.farmSpeed,function(x)cfg.farmSpeed=x end)
+
+-- ===== FARM RƯƠNG (NHẸ, KHÔNG LAG, CHẠY ĐƯỢC TRÊN XENO) =====
+local fallbackChests = {}
+local lastFallbackScan = 0
+local visitedChests = {}
+
+local function isPlrObj(obj)
+    for _, pl in ipairs(P:GetPlayers()) do
+        if pl.Character and obj:IsDescendantOf(pl.Character) then return true end
+    end
+    return false
+end
+
+local function getChestTarget(obj)
+    if not obj or not obj.Parent then return nil, nil end
+    if obj:GetAttribute("IsDisabled") then return nil, nil end
+    if visitedChests[obj] and tick() < visitedChests[obj] then return nil, nil end
+
+    local ti = obj:FindFirstChildWhichIsA("TouchTransmitter", true)
+    if ti and ti.Parent and ti.Parent:IsA("BasePart") then
+        if ti.Parent.CanTouch == false then return nil, nil end
+        return ti.Parent, ti.Parent.Position
+    end
+
+    if obj:IsA("BasePart") then
+        if obj.CanTouch == false then return nil, nil end
+        return obj, obj.Position
+    elseif obj:IsA("Model") then
+        local part = obj.PrimaryPart or obj:FindFirstChildWhichIsA("BasePart", true)
+        local ok, pos = pcall(function() return obj:GetPivot().Position end)
+        if part and part.CanTouch == false and not part:FindFirstChildOfClass("TouchTransmitter") then
+            return nil, nil
+        end
+        return part, (part and part.Position) or (ok and pos) or nil
+    end
+    return nil, nil
+end
+
+local function getNearestChest(myPos)
+    local pool = {}
+
+    -- 1. Ưu tiên Tag _ChestTagged (Blox Fruits - không lag)
+    local okTag, tagged = pcall(function() return CS:GetTagged("_ChestTagged") end)
+    if okTag and tagged and #tagged > 0 then
+        pool = tagged
+    else
+        -- 2. Thư mục ChestModels (không lag)
+        local cm = workspace:FindFirstChild("ChestModels")
+        if cm then
+            pool = cm:GetChildren()
+        else
+            -- 3. Fallback cho map khác (quét tối đa 8 giây/lần để tránh lag)
+            if tick() - lastFallbackScan >= 8 then
+                lastFallbackScan = tick()
+                table.clear(fallbackChests)
+                for _, obj in ipairs(workspace:GetDescendants()) do
+                    if (obj:IsA("Model") or obj:IsA("BasePart")) and not isPlrObj(obj) then
+                        local n = obj.Name:lower()
+                        if n:match("^chest%d*$") or n:find("silverchest") or n:find("goldchest") or n:find("diamondchest") then
+                            table.insert(fallbackChests, obj)
+                        end
+                    end
+                end
+            end
+            pool = fallbackChests
+        end
+    end
+
+    local bestObj, bestPart, bestPos, bestDist = nil, nil, nil, math.huge
+    for _, obj in ipairs(pool) do
+        local part, pos = getChestTarget(obj)
+        if pos then
+            local d = (pos - myPos).Magnitude
+            if d < bestDist then
+                bestDist = d
+                bestObj = obj
+                bestPart = part
+                bestPos = pos
+            end
+        end
+    end
+    return bestObj, bestPart, bestPos, bestDist
+end
+
+task.spawn(function()
+    while running do
+        task.wait(0.1)
+        if cfg.farmChest then
+            local char = lp.Character
+            local myRoot = hrp(char)
+            local h = hum(char)
+            if not myRoot or not h or h.Health <= 0 then
+                if activeTween then pcall(function() activeTween:Cancel() end) activeTween=nil end
+                if farmBV then pcall(function() farmBV:Destroy() end) farmBV=nil end
+                task.wait(0.5)
+                continue
+            end
+
+            local chestObj, chestPart, chestPos, dist = getNearestChest(myRoot.Position)
+            if chestObj and chestPos then
+                if cfg.farmTween then
+                    if not farmBV or farmBV.Parent ~= myRoot then
+                        if farmBV then pcall(function() farmBV:Destroy() end) end
+                        farmBV = Instance.new("BodyVelocity")
+                        farmBV.MaxForce = Vector3.new(9e9, 9e9, 9e9)
+                        farmBV.Velocity = Vector3.new(0, 0, 0)
+                        farmBV.Parent = myRoot
+                    end
+
+                    if dist > 6 then
+                        local dur = math.clamp(dist / math.max(cfg.farmSpeed, 50), 0.05, 30)
+                        activeTween = Tween:Create(myRoot, TweenInfo.new(dur, Enum.EasingStyle.Linear), {CFrame = CFrame.new(chestPos)})
+                        activeTween:Play()
+                        local tEnd = tick() + dur
+                        while running and cfg.farmChest and tick() < tEnd do
+                            if not chestObj.Parent or chestObj:GetAttribute("IsDisabled") or not myRoot.Parent or h.Health <= 0 then
+                                break
+                            end
+                            task.wait(0.05)
+                        end
+                        if activeTween then pcall(function() activeTween:Cancel() end) activeTween = nil end
+                    end
+
+                    if running and cfg.farmChest and myRoot.Parent and h.Health > 0 then
+                        myRoot.CFrame = CFrame.new(chestPos)
+                    end
+                else
+                    myRoot.CFrame = CFrame.new(chestPos)
+                end
+
+                if firetouchinterest and chestPart then
+                    pcall(firetouchinterest, myRoot, chestPart, 0)
+                    pcall(firetouchinterest, myRoot, chestPart, 1)
+                end
+                visitedChests[chestObj] = tick() + 5
+                task.wait(0.2)
+            else
+                if activeTween then pcall(function() activeTween:Cancel() end) activeTween=nil end
+                if farmBV then pcall(function() farmBV:Destroy() end) farmBV=nil end
+                task.wait(0.6)
+            end
+        else
+            if activeTween then pcall(function() activeTween:Cancel() end) activeTween=nil end
+            if farmBV then pcall(function() farmBV:Destroy() end) farmBV=nil end
+            task.wait(0.2)
+        end
+    end
+end)
+
 UIS.InputBegan:Connect(function(i,gp)
+    if not running then return end
     if bindTarget then bindTarget(i.KeyCode); bindTarget=nil; return end
     if gp then return end
     if keys.aimbot and i.KeyCode==keys.aimbot then cfg.aimbot=not cfg.aimbot end
     if keys.esp and i.KeyCode==keys.esp then cfg.esp=not cfg.esp end
 end)
 
--- ===== ICON CHỮ <3 =====
+-- ===== ICON CHỮ <3 (DI CHUYỂN ĐƯỢC) =====
 local ov=Instance.new("TextButton"); ov.Size=UDim2.fromOffset(58,58); ov.Position=UDim2.new(1,-80,0,24); ov.BackgroundColor3=Color3.fromRGB(20,15,30); ov.Text=""; ov.AutoButtonColor=false; ov.Parent=g
 Instance.new("UICorner",ov).CornerRadius=UDim.new(0,14)
 local ovs=Instance.new("UIStroke"); ovs.Color=Color3.fromRGB(255,120,200); ovs.Thickness=1.5; ovs.Parent=ov
@@ -601,8 +802,41 @@ iconStroke.Thickness=1.5
 iconStroke.Transparency=0.3
 iconStroke.Parent=iconTxt
 
-ov.MouseButton1Click:Connect(function()
-    f.Visible=not f.Visible
+local ovDragging=false
+local ovDragMoved=false
+local ovDragStart=nil
+local ovStartPos=nil
+
+ov.InputBegan:Connect(function(input)
+    if input.UserInputType==Enum.UserInputType.MouseButton1 or input.UserInputType==Enum.UserInputType.Touch then
+        ovDragging=true
+        ovDragMoved=false
+        ovDragStart=input.Position
+        ovStartPos=ov.Position
+    end
+end)
+
+UIS.InputChanged:Connect(function(input)
+    if not running or not ovDragging then return end
+    if input.UserInputType==Enum.UserInputType.MouseMovement or input.UserInputType==Enum.UserInputType.Touch then
+        local delta=input.Position-ovDragStart
+        if delta.Magnitude>5 then
+            ovDragMoved=true
+            ov.Position=UDim2.new(ovStartPos.X.Scale, ovStartPos.X.Offset+delta.X, ovStartPos.Y.Scale, ovStartPos.Y.Offset+delta.Y)
+        end
+    end
+end)
+
+UIS.InputEnded:Connect(function(input)
+    if not running then return end
+    if input.UserInputType==Enum.UserInputType.MouseButton1 or input.UserInputType==Enum.UserInputType.Touch then
+        if ovDragging then
+            ovDragging=false
+            if not ovDragMoved then
+                f.Visible=not f.Visible
+            end
+        end
+    end
 end)
 
 task.spawn(function()
@@ -647,7 +881,7 @@ header.InputChanged:Connect(function(input)
 end)
 
 UIS.InputChanged:Connect(function(input)
-    if input == dragInput and dragging then
+    if running and input == dragInput and dragging then
         updateDrag(input)
     end
 end)
