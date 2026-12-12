@@ -2,6 +2,7 @@ local P=game:GetService("Players")
 local RS=game:GetService("RunService")
 local UIS=game:GetService("UserInputService")
 local Tween=game:GetService("TweenService")
+local VIM=game:GetService("VirtualUser")
 local lp=P.LocalPlayer
 local cam=workspace.CurrentCamera
 local mouse=lp:GetMouse()
@@ -18,12 +19,88 @@ local cfg={
     fovEnabled=true, fovRadius=150,
     tracer=true,
     fruitEsp=true,
-    fastAttack=true
+    fastAttack=true,
+    -- Hitbox Config
+    hitboxEnabled=false,
+    hitboxSize=8,
+    m1Expand=true
 }
 local keys={aimbot=nil, esp=nil}
 
 local function hum(c) return c and c:FindFirstChildOfClass("Humanoid") end
 local function hrp(c) return c and c:FindFirstChild("HumanoidRootPart") end
+
+-- HITBOX M1 & ENEMY EXPANDER
+task.spawn(function()
+    while running and task.wait(0.5) do
+        if cfg.hitboxEnabled then
+            -- Expand Enemy Hitbox
+            for _, p in ipairs(P:GetPlayers()) do
+                if p ~= lp and p.Character then
+                    for _, v in ipairs(p.Character:GetDescendants()) do
+                        if v:IsA("BasePart") and (v.Name == "Head" or v.Name == "HumanoidRootPart" or v.Name == "UpperTorso" or v.Name == "Torso") then
+                            pcall(function()
+                                if not v:GetAttribute("oldSize") then
+                                    v:SetAttribute("oldSize", v.Size)
+                                end
+                                v.Size = Vector3.new(cfg.hitboxSize, cfg.hitboxSize, cfg.hitboxSize)
+                                v.Transparency = 0.5
+                                v.CanCollide = false
+                            end)
+                        end
+                    end
+                end
+            end
+            -- Expand Local M1 Tool
+            if cfg.m1Expand and lp.Character then
+                local tool = lp.Character:FindFirstChildOfClass("Tool")
+                if tool and tool:FindFirstChild("Handle") then
+                    local handle = tool.Handle
+                    pcall(function()
+                        if not handle:GetAttribute("oldSize") then
+                            handle:SetAttribute("oldSize", handle.Size)
+                        end
+                        handle.Size = Vector3.new(10, 10, 10)
+                        handle.Transparency = 0.5
+                        handle.CanCollide = false
+                    end)
+                end
+            end
+        else
+            -- Restore Enemy Hitbox
+            for _, p in ipairs(P:GetPlayers()) do
+                if p ~= lp and p.Character then
+                    for _, v in ipairs(p.Character:GetDescendants()) do
+                        if v:IsA("BasePart") and v:GetAttribute("oldSize") then
+                            pcall(function()
+                                v.Size = v:GetAttribute("oldSize")
+                                v.Transparency = 0
+                                v.CanCollide = true
+                                v:SetAttribute("oldSize", nil)
+                            end)
+                        end
+                    end
+                end
+            end
+            -- Restore Local Tool
+            if lp.Character then
+                for _, tool in ipairs(lp.Character:GetChildren()) do
+                    if tool:IsA("Tool") and tool:FindFirstChild("Handle") then
+                        local handle = tool.Handle
+                        if handle:GetAttribute("oldSize") then
+                            pcall(function()
+                                handle.Size = handle:GetAttribute("oldSize")
+                                handle.Transparency = 0
+                                handle.CanCollide = true
+                                handle:SetAttribute("oldSize", nil)
+                            end)
+                        end
+                    end
+                end
+            end
+        end
+    end
+end)
 
 -- AIM / ESP LOGIC
 local tgt=nil
@@ -255,20 +332,13 @@ RS.RenderStepped:Connect(function()
         end
     end
     
-    -- LOGIC TRACER: CHỈ HIỆN KHI ĐỊCH BẬT PVP
+    -- TRACER
     if tracerLine then
         if cfg.aimbot and cfg.tracer and tgt and tgt.Character then
             local tPart=tgt.Character:FindFirstChild(cfg.part) or hrp(tgt.Character)
             if tPart then
-                local isPvp = false
-                if tgt:GetAttribute("PvP") == true or (tgt.Character and tgt.Character:FindFirstChild("PvP")) then
-                    isPvp = true
-                elseif tgt.Team and lp.Team and tgt.Team ~= lp.Team then
-                    isPvp = true
-                end
-
                 local sp,onScreen=cam:WorldToViewportPoint(tPart.Position)
-                if onScreen and isPvp then
+                if onScreen then
                     tracerLine.From=Vector2.new(cam.ViewportSize.X/2, cam.ViewportSize.Y/2)
                     tracerLine.To=Vector2.new(sp.X, sp.Y)
                     tracerLine.Visible=true
@@ -389,7 +459,7 @@ mBtn.MouseButton1Click:Connect(function()
 end)
 
 local function makeTab(name,order,idx)
-    local btn=Instance.new("TextButton"); btn.Size=UDim2.fromOffset(72,24); btn.BackgroundColor3=Color3.fromRGB(45,35,65); btn.Text=name; btn.TextColor3=Color3.fromRGB(200,180,220); btn.Font=Enum.Font.GothamBold; btn.TextSize=11; btn.LayoutOrder=order; btn.AutoButtonColor=false; btn.Parent=tabBar
+    local btn=Instance.new("TextButton"); btn.Size=UDim2.fromOffset(60,24); btn.BackgroundColor3=Color3.fromRGB(45,35,65); btn.Text=name; btn.TextColor3=Color3.fromRGB(200,180,220); btn.Font=Enum.Font.GothamBold; btn.TextSize=11; btn.LayoutOrder=order; btn.AutoButtonColor=false; btn.Parent=tabBar
     Instance.new("UICorner",btn).CornerRadius=UDim.new(0,6)
     local page=Instance.new("ScrollingFrame"); page.Size=UDim2.new(1,-20,1,-110); page.Position=UDim2.fromOffset(10,100); page.BackgroundTransparency=1; page.ScrollBarThickness=2; page.ScrollBarImageColor3=Color3.fromRGB(255,120,200); page.Visible=false; page.Parent=f
     local pl=Instance.new("UIListLayout"); pl.Padding=UDim.new(0,6); pl.Parent=page
@@ -407,8 +477,8 @@ end
 
 local pageMain=makeTab("Chính",1,1)
 local pageVisual=makeTab("Visual",2,2)
-local pageMove=makeTab("Di chuyển",3,3)
-local pageKey=makeTab("Phím tắt",4,4)
+local pageMove=makeTab("Move",3,3)
+local pageKey=makeTab("Key",4,4)
 pages[1].Visible=true
 tabs[1].BackgroundColor3=Color3.fromRGB(255,120,200)
 tabs[1].TextColor3=Color3.fromRGB(255,255,255)
@@ -478,6 +548,11 @@ section(pageMain,"CHỨC NĂNG CHÍNH")
 tog(pageMain,"Silent Aim 360",true,function(x)cfg.aimbot=x end)
 tog(pageMain,"Chống Khựng (No Stun)",true,function(x)cfg.noStun=x end)
 tog(pageMain,"Fast Attack (Đánh Nhanh)",true,function(x)cfg.fastAttack=x end)
+
+section(pageMain,"HITBOX EXPANDER")
+tog(pageMain,"Bật Hitbox (Toàn Bộ)",false,function(x)cfg.hitboxEnabled=x end)
+tog(pageMain,"Mở Rộng Vũ Khí M1",true,function(x)cfg.m1Expand=x end)
+slider(pageMain,"Kích Thước Hitbox",3,50,cfg.hitboxSize,function(x)cfg.hitboxSize=x end)
 
 section(pageVisual,"VISUAL & ESP")
 tog(pageVisual,"ESP (Hiện Máu)",true,function(x)cfg.esp=x end)
